@@ -119,8 +119,12 @@ function renderSteps() {
 async function buy(body) {
   const out = await api('buy', body);
   if (out.error) toast(out.error, 'err');
-  else if (out.receipt.status === 'reconciled') toast(out.receipt.action_id + ' reconciled — both signatures agree', 'ok');
-  else toast(out.receipt.action_id + ' disputed — the two signatures disagree', 'err');
+  else {
+    if (out.receipt.status === 'reconciled') toast(out.receipt.action_id + ' reconciled — both signatures agree', 'ok');
+    else toast(out.receipt.action_id + ' disputed — the two signatures disagree', 'err');
+    // mobile payoff: the signed receipt slams onto the screen as a stamp
+    window.PacioliMobile && PacioliMobile.stamp(out.receipt);
+  }
   refresh();
   return out;
 }
@@ -158,7 +162,10 @@ $('#refusal-proceed').onclick = async () => {
   $('#refusal-overlay').hidden = true;
   if (!pendingOrder) return;
   const out = await api('buy', { ...pendingOrder, irreversible: true, confirm: true });
-  if (out.receipt) toast(out.receipt.action_id + ' signed — instant orders are permanent', 'ok');
+  if (out.receipt) {
+    toast(out.receipt.action_id + ' signed — instant orders are permanent', 'ok');
+    window.PacioliMobile && PacioliMobile.stamp(out.receipt);
+  }
   else toast(out.error || 'error', 'err');
   refresh();
 };
@@ -183,3 +190,4 @@ async function refresh() {
 }
 refresh();
 setInterval(refresh, 2500);
+window.PacioliMobile && PacioliMobile.onSync(refresh);

@@ -16,8 +16,9 @@ function line(kind, text) {
 }
 
 function setBusy(busy) {
-  $('#run').disabled = busy;
-  $('#stop').disabled = !busy;
+  // both the panel buttons and the mobile dock stay in sync
+  for (const id of ['#run', '#m-run']) { const el = $(id); if (el) el.disabled = busy; }
+  for (const id of ['#stop', '#m-stop']) { const el = $(id); if (el) el.disabled = !busy; }
 }
 
 // ---------- the mission ----------
@@ -161,6 +162,19 @@ async function runAgent() {
 }
 
 $('#run').onclick = runAgent;
-$('#stop').onclick = () => { abortRun = true; toast('Stop requested — the agent finishes the current step, then halts', 'err'); };
+const stopAgent = () => { abortRun = true; toast('Stop requested — the agent finishes the current step, then halts', 'err'); };
+$('#stop').onclick = stopAgent;
+
+// mobile: mission control docked above the tab bar — Run/Stop never scroll away
+(function dockControls() {
+  const dock = document.createElement('div');
+  dock.id = 'm-run-dock';
+  dock.innerHTML = '<button class="btn btn-primary" id="m-run">Run the agent</button>' +
+    '<button class="btn btn-outline-danger" id="m-stop" disabled>Stop</button>';
+  document.body.appendChild(dock);
+  $('#m-run').onclick = runAgent;
+  $('#m-stop').onclick = stopAgent;
+})();
 
 loadState();
+window.PacioliMobile && PacioliMobile.onSync(loadState);

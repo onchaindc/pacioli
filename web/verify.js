@@ -121,7 +121,7 @@ init();
 
 // Refresh in place: only rebuild the picker (and reset badges) when the ledger actually
 // gained or changed receipts — never wipe verification results mid-inspection.
-setInterval(async () => {
+async function syncOnce() {
   const prevIds = state ? state.receipts.map(r => r.action_id + ':' + r.status).join(',') : '';
   state = await loadState();
   renderKeysInto('#keys-body', state);
@@ -132,4 +132,6 @@ setInterval(async () => {
     const fresh = state.receipts.find(r => r.action_id === current.action_id);
     if (fresh) { current = fresh; renderClaims(); }
   }
-}, 3000);
+}
+setInterval(syncOnce, 3000);
+window.PacioliMobile && PacioliMobile.onSync(syncOnce);

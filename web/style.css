@@ -430,8 +430,11 @@ td.actions-cell .btn { padding: 5px 10px; font-size: 12px; margin: 2px 4px 2px 0
 /* ---------- motion layer (respects reduced-motion) ---------- */
 @view-transition { navigation: auto; }
 @media (prefers-reduced-motion: no-preference) {
+  /* page entrance: opacity only — a retained transform here would make <body>
+     the containing block for every position:fixed element (tab bar, dock, toast,
+     stamp) and anchor them to the document instead of the viewport */
   body { animation: page-in .45s ease both; }
-  @keyframes page-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
 
   [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .55s ease, transform .55s ease; }
   [data-reveal].revealed { opacity: 1; transform: none; }
@@ -510,4 +513,126 @@ td.actions-cell .btn { padding: 5px 10px; font-size: 12px; margin: 2px 4px 2px 0
   .use-t { min-width: 0; }
   .use-list a { flex-wrap: wrap; gap: 6px; }
   .report-grid { grid-template-columns: 1fr 1fr; }
+}
+
+/* ================================================================
+   MOBILE EXPERIENCE PACK — phones get their own taste, not a
+   shrunken desktop. Three injected pieces (built by site.js):
+   .mtab-bar   thumb-reach bottom tab bar with green active state
+   #sync-pill  pull-to-sync feedback while the ledger refreshes
+   #m-run-dock agent page: Run/Stop always in thumb reach
+   Plus one page-owned piece: #m-ticker live receipt strip (home).
+   Desktop never sees any of it (all display:none by default).
+   ================================================================ */
+.mtab-bar, #sync-pill, #m-run-dock, #m-ticker { display: none; }
+#stamp-overlay { display: none; }
+
+@media (max-width: 640px) {
+  /* the top scroll-nav retires on phones — the tab bar takes over */
+  .site-nav { display: none; }
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  #toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+
+  .mtab-bar {
+    display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: rgba(255, 255, 255, .93);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+    padding: 5px 6px calc(7px + env(safe-area-inset-bottom, 0px));
+    gap: 2px;
+  }
+  .mtab {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 6px 2px 4px; border-radius: 10px; text-decoration: none;
+    font-size: 10px; font-weight: 600; letter-spacing: .02em; color: var(--muted);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .mtab-ico { width: 22px; height: 22px; display: block; }
+  .mtab-ico svg { display: block; width: 100%; height: 100%; }
+  .mtab.active { color: var(--green); background: var(--green-bg); }
+
+  /* home: live ledger ticker — newest receipt prints in like adding-machine paper */
+  #m-ticker {
+    display: block; margin: 20px 0 0;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+    padding: 11px 14px 12px;
+  }
+  .mt-head {
+    font-size: 9.5px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 7px;
+  }
+  .mt-head b { color: var(--green); }
+  .mt-line { font-size: 12.5px; line-height: 1.5; color: var(--ink); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+  /* agent page: mission control docked above the tab bar, always in thumb reach */
+  #m-run-dock {
+    display: flex; gap: 10px; position: fixed; z-index: 39;
+    left: 12px; right: 12px;
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  }
+  #m-run-dock .btn {
+    flex: 1; min-height: 50px; text-align: center; font-size: 15px;
+    box-shadow: 0 10px 28px rgba(20, 20, 15, .28);
+  }
+
+  /* thumb-first sizing */
+  .btn { min-height: 44px; }
+  select { min-height: 44px; }
+  .anat-row td { padding: 13px 12px; }
+  .modal { padding: 20px 18px; }
+}
+
+/* pull-to-sync pill (fixed top, outside the media query — JS gates it to mobile) */
+#sync-pill.show {
+  display: block; position: fixed; z-index: 45;
+  top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: #fff; font-size: 12px; font-weight: 600;
+  padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .22);
+}
+
+/* receipt stamp overlay — the payoff moment on mobile: every signed transaction
+   slams a big double-entry stamp across the screen */
+#stamp-overlay {
+  position: fixed; inset: 0; z-index: 70; padding: 24px;
+  background: rgba(27, 29, 31, .55);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center;
+}
+#stamp-overlay.open { display: flex; }
+.stamp-card {
+  background: var(--surface); border-radius: 14px; max-width: 330px; width: 100%;
+  padding: 28px 22px 22px; text-align: center;
+  transform: rotate(-2.5deg);
+  border: 2px solid var(--green);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .4);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.stamp-card.disputed { border-color: var(--red); }
+.stamp-status { font: 800 clamp(27px, 9vw, 36px)/1.05 var(--mono); letter-spacing: .03em; color: var(--green); }
+.stamp-card.disputed .stamp-status { color: var(--red); }
+.stamp-sub { font-size: 12.5px; line-height: 1.55; color: var(--muted); margin-top: 10px; }
+.stamp-id { font: 700 13.5px var(--mono); color: var(--ink); margin-top: 16px; }
+.stamp-item { font: 12px var(--mono); color: var(--muted); margin-top: 4px; }
+.stamp-hint {
+  margin-top: 18px; font-size: 10px; font-weight: 650;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #stamp-overlay.open .stamp-card { animation: stamp-slam .42s cubic-bezier(.2, 1.4, .4, 1) both; }
+  @keyframes stamp-slam {
+    0% { opacity: 0; transform: scale(2.1) rotate(-13deg); }
+    55% { opacity: 1; transform: scale(.95) rotate(-2deg); }
+    100% { opacity: 1; transform: scale(1) rotate(-2.5deg); }
+  }
+  #stamp-overlay.out .stamp-card { animation: stamp-out .16s ease both; }
+  @keyframes stamp-out { to { opacity: 0; transform: scale(.93) rotate(-2.5deg); } }
+  #m-ticker .mt-line.print { animation: ticker-print .55s ease both; }
+  @keyframes ticker-print {
+    from { opacity: 0; transform: translateY(-8px); background: var(--green-bg); }
+    to { opacity: 1; transform: none; }
+  }
+  #sync-pill.show { animation: pill-in .2s ease both; }
+  @keyframes pill-in { from { opacity: 0; transform: translateX(-50%) translateY(-6px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
 }

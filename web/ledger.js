@@ -16,3 +16,4 @@ async function refresh() {
 }
 refresh();
 setInterval(refresh, 2500);
+window.PacioliMobile && PacioliMobile.onSync(refresh);

@@ -84,6 +84,7 @@ async function verifySig(spkiHex, claim, sigHex) {
 // The banner and the ledger-rev chip only touch the DOM when their value changes.
 async function loadState() {
   const s = await api('state');
+  window.__pstate = s; // stash for pull-to-sync's "ledger synced · rev …" feedback
   renderBanner(s);
   renderLedgerMeta(s);
   return s;
@@ -291,3 +292,121 @@ function countUp(el, to, suffix) {
     if (a.getAttribute('href') === here) a.classList.add('active');
   });
 })();
+
+// ---------- mobile experience pack ----------
+// Phones get their own taste: a thumb-reach tab bar, a receipt stamp that slams
+// across the screen on every signed transaction, pull-to-sync, and a docked
+// mission-control bar on the agent page. Everything is injected here so pages
+// stay clean; all motion respects prefers-reduced-motion.
+const PacioliMobile = (function () {
+  const mqMobile = matchMedia('(max-width: 640px)');
+  const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+  const syncHandlers = [];
+  const onSync = (fn) => { syncHandlers.push(fn); };
+
+  // — bottom tab bar: mobile's own navigation. How-it-works and API stay reachable
+  //   from the home page's numbered list and the footer on every page.
+  (function buildTabBar() {
+    const here = location.pathname.split('/').pop() || 'index.html';
+    const ico = {
+      home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
+      demo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1.2 13H7.2L6 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>',
+      agent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4.5M9.5 4.5h5"/><circle cx="9.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></svg>',
+      ledger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg>',
+      verify: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 9.7"/></svg>',
+    };
+    const tabs = [
+      ['index.html', 'Home', ico.home],
+      ['demo.html', 'Demo', ico.demo],
+      ['agent.html', 'Agent', ico.agent],
+      ['ledger.html', 'Ledger', ico.ledger],
+      ['verify.html', 'Verify', ico.verify],
+    ];
+    const bar = document.createElement('nav');
+    bar.className = 'mtab-bar';
+    bar.setAttribute('aria-label', 'Primary');
+    bar.innerHTML = tabs.map(([href, label, svg]) =>
+      '<a class="mtab' + (href === here ? ' active' : '') + '" href="' + href + '">' +
+      '<span class="mtab-ico">' + svg + '</span><span>' + label + '</span></a>').join('');
+    bar.addEventListener('click', () => buzz(8));
+    document.body.appendChild(bar);
+  })();
+
+  // — receipt stamp: the payoff moment. Fires on mobile only; desktop keeps the
+  //   quiet toast + row animation.
+  let stampEl = null;
+  function stamp(receipt) {
+    if (!mqMobile.matches || !receipt) return;
+    if (!stampEl) {
+      stampEl = document.createElement('div');
+      stampEl.id = 'stamp-overlay';
+      document.body.appendChild(stampEl);
+      stampEl.addEventListener('click', hideStamp);
+    }
+    const ok = receipt.status === 'reconciled';
+    const p = receipt.params || {};
+    const itemTxt = receipt.action === 'order'
+      ? (ITEMS[p.item] || p.item || '') + ' × ' + (p.qty || '?') + ' · $' + (p.price || '?')
+      : 'refund of ' + (p.order || '—') + ' · $' + (p.amount || '?');
+    stampEl.innerHTML =
+      '<div class="stamp-card' + (ok ? '' : ' disputed') + '">' +
+      '<div class="stamp-status">' + (ok ? 'RECONCILED' : 'DISPUTED') + '</div>' +
+      '<div class="stamp-sub">' + (ok
+        ? 'both signatures agree — the story checks out'
+        : 'two valid signatures, two different stories — the lie is now public') + '</div>' +
+      '<div class="stamp-id">' + esc(receipt.action_id) + '</div>' +
+      '<div class="stamp-item">' + esc(itemTxt) + '</div>' +
+      '<div class="stamp-hint">tap to continue</div>' +
+      '</div>';
+    stampEl.classList.remove('out');
+    stampEl.classList.add('open');
+    buzz(ok ? 12 : [30, 60, 30]);
+    clearTimeout(stampEl._h);
+    stampEl._h = setTimeout(hideStamp, 2800);
+  }
+  function hideStamp() {
+    if (!stampEl) return;
+    clearTimeout(stampEl._h);
+    stampEl.classList.add('out');
+    setTimeout(() => { if (stampEl) { stampEl.classList.remove('open', 'out'); } }, 160);
+  }
+
+  // — pull-to-sync: drag down at the top of any page to refresh the ledger.
+  //   Pages register their refresh via onSync(); pages without one say so honestly.
+  (function pullToSync() {
+    const pill = document.createElement('div');
+    pill.id = 'sync-pill';
+    document.body.appendChild(pill);
+    const show = (t) => { pill.textContent = t; pill.classList.add('show'); };
+    const hide = () => pill.classList.remove('show');
+    let startY = 0, armed = false, pulling = false;
+    document.addEventListener('touchstart', (e) => {
+      if (!mqMobile.matches || pulling) return;
+      if ((document.scrollingElement ? document.scrollingElement.scrollTop : window.scrollY) > 2) { armed = false; return; }
+      armed = true;
+      startY = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      if (!armed || pulling) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy > 64) { pulling = true; show('syncing ledger…'); buzz(6); }
+      else if (dy > 22 && !pill.classList.contains('show')) show('pull to sync ledger');
+    }, { passive: true });
+    document.addEventListener('touchend', () => {
+      if (!pulling) { armed = false; if (!pill._sticky) hide(); return; }
+      pulling = false; armed = false;
+      pill._sticky = true;
+      Promise.resolve((async () => {
+        if (!syncHandlers.length) { show('nothing to sync on this page'); return; }
+        try {
+          await Promise.all(syncHandlers.map((f) => { try { return f(); } catch (e) { return null; } }));
+          const s = window.__pstate || {};
+          show('ledger synced · rev ' + String(s.rev || 'memory').slice(0, 7));
+        } catch (e) { show('sync failed — check connection'); }
+      })()).then(() => { setTimeout(() => { pill._sticky = false; hide(); }, 1500); });
+    });
+  })();
+
+  return { stamp, onSync, buzz };
+})();
+window.PacioliMobile = PacioliMobile;

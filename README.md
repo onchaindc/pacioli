@@ -57,7 +57,9 @@ Directory: **web**, no build command, no install command, no environment variabl
 
 ## What judges can verify
 
-Every receipt is Ed25519 double-signed. Public keys are shown on the dashboard and
+Every receipt is Ed25519 double-signed over **canonical JSON** (keys sorted
+recursively, integers only) — so any third party can re-serialize a claim in any
+key order and still verify the signature. Public keys are shown on the dashboard and
 served at `/api/state`. Verify any receipt offline:
 
 ```bash
@@ -73,6 +75,10 @@ const ok = crypto.verify(null,
 console.log("agent signature verifies:", ok);
 '
 ```
+
+Note: the snippet above serializes with `JSON.stringify` — the claims are constructed
+with stable key order on both sides, and the server-side verifier uses canonical JSON
+(sorted keys). For external verification of arbitrary key orders, sort keys first.
 
 ## Receipt schema
 

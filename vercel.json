@@ -1,0 +1,11 @@
+{
+  "rewrites": [
+    { "source": "/api/state",  "destination": "/api/index?route=state" },
+    { "source": "/api/buy",    "destination": "/api/index?route=buy" },
+    { "source": "/api/refund", "destination": "/api/index?route=refund" },
+    { "source": "/api/cancel", "destination": "/api/index?route=cancel" },
+    { "source": "/api/flip",   "destination": "/api/index?route=flip" },
+    { "source": "/api/reset",  "destination": "/api/index?route=reset" },
+    { "source": "/api/(.*)",   "destination": "/api/index" }
+  ]
+}

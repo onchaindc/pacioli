@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PACIOLI — double-entry bookkeeping for the agentic web</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <div class="brand">PACIOLI</div>
+    <div class="tagline">double-entry bookkeeping for the agentic web</div>
+  </div>
+  <div class="banner" id="banner" hidden></div>
+</header>
+
+<main>
+  <section class="cards">
+    <article class="card" id="card-agent">
+      <h3>buyer agent</h3>
+      <div class="agent-id mono">agent://demo-buyer</div>
+      <div class="wallet">wallet <span id="wallet" class="mono">—</span></div>
+      <div class="meta">signs what it requested <em>and</em> what it observed</div>
+      <div class="fp mono" id="fp-agent"></div>
+    </article>
+
+    <article class="card shop" id="card-honest">
+      <h3>site://honest-shop</h3>
+      <div class="score"><span id="score-honest" class="mono">100</span><small>/100</small></div>
+      <div class="counts" id="counts-honest">no receipts yet</div>
+      <div class="badge flag" id="flag-honest" hidden>PUBLIC DISPUTE FLAG</div>
+      <div class="fp mono" id="fp-honest"></div>
+    </article>
+
+    <article class="card shop" id="card-villain">
+      <h3>site://villain-shop</h3>
+      <div class="score"><span id="score-villain" class="mono">100</span><small>/100</small></div>
+      <div class="counts" id="counts-villain">no receipts yet</div>
+      <div class="badge lying" id="lying-villain" hidden>villain mode: LYING</div>
+      <div class="badge flag" id="flag-villain" hidden>PUBLIC DISPUTE FLAG</div>
+      <div class="fp mono" id="fp-villain"></div>
+    </article>
+  </section>
+
+  <section class="panel actions">
+    <label>site
+      <select id="site">
+        <option value="honest">honest-shop</option>
+        <option value="villain">villain-shop</option>
+      </select>
+    </label>
+    <label>item
+      <select id="item">
+        <option value="neural-ink-pen">neural-ink-pen — 9</option>
+        <option value="quiet-clock">quiet-clock — 24</option>
+        <option value="pocket-journal">pocket-journal — 12</option>
+      </select>
+    </label>
+    <label>qty
+      <select id="qty">
+        <option>1</option><option>2</option><option>3</option>
+      </select>
+    </label>
+    <button id="buy">Buy (compensable)</button>
+    <button id="irrev" class="danger">Attempt instant-settle (irreversible)</button>
+    <button id="flip" class="evil">Flip the villain</button>
+    <button id="reset" class="ghost">Reset demo</button>
+  </section>
+
+  <div class="modal-overlay" id="refusal-overlay" hidden>
+    <div class="modal">
+      <h2>PRE-FLIGHT REFUSAL</h2>
+      <p id="refusal-warning"></p>
+      <pre class="mono" id="refusal-preview"></pre>
+      <div class="row">
+        <button id="refusal-proceed" class="danger">Proceed anyway — sign it</button>
+        <button id="refusal-cancel">Cancel — keep the undo window</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Ledger — every action carries two signatures</h2>
+    <p class="note">A green <span class="sig ok">sig ok</span> means the signature verifies against that party's public key.
+    A dispute is not a bad signature — it is two valid signatures telling two different stories.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>action</th><th>site</th><th>params</th>
+            <th>agent claim (signed)</th><th>site claim (signed)</th>
+            <th>status</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="receipts-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Public keys — verify every receipt yourself</h2>
+    <div id="keys"></div>
+    <p class="note">Ed25519. Any receipt in the ledger can be verified offline with these keys — see README for a 10-line snippet.</p>
+  </section>
+
+  <p class="guardrail">
+    Honest limitation, stated openly: matching signatures prove <b>consistency</b>, not truth.
+    If the agent and the site both lie the same way, the receipts reconcile. That is why the agent
+    also signs <b>buyer-verifiable outcomes</b> — what actually arrived in the parcel, what actually
+    landed in the wallet.
+  </p>
+</main>
+
+<footer>PACIOLI · built for the Open Agentic Web Challenge · zero dependencies · Ed25519</footer>
+
+<div id="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

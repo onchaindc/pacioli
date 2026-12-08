@@ -213,10 +213,63 @@
       },
       "site_sig": "e8267906022be1d6d56926a397a10f820e40454e9bf6851e4106edc42edf9582e07165569ce037b72063e665c69828161a868839a824a7a31fc9cda7b8565686",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0005-1104",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-08T18:49:46.467Z",
+      "action": "order",
+      "params": {
+        "item": "monitor-stand",
+        "qty": 1,
+        "price": 24
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0005-1104",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T18:49:46.467Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 24
+        }
+      },
+      "agent_sig": "bc00466822bf109d669d315b8a25d594dd345344d9675d19d71331a9779e5eff21289a5aa0f128b3380b9c1d56d07c1c65cf2aa3feb497c1fa395e3091291228",
+      "site_claim": {
+        "action_id": "act_0005-1104",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T18:49:46.462Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "7ee216c73aceaad1d80cdf76dcdfba2c3d18a91bfbf0b4240057bcc6b01ce0ef3d7548c3ac2554687c73bc29be80fa7ffa616ca305a7b56e6a4c8ea4ec9fa620",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 4,
-  "wallet": 43,
+  "seq": 5,
+  "wallet": 19,
   "credits": {}
 }

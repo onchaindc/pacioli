@@ -1,8 +1,62 @@
 {
   "version": 2,
   "started_at": "2026-12-08T02:29:00.698Z",
-  "receipts": [],
+  "receipts": [
+    {
+      "action_id": "act_0001",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T02:29:08.203Z",
+      "action": "order",
+      "params": {
+        "item": "monitor-stand",
+        "qty": 1,
+        "price": 24
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0001",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:29:08.203Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 24
+        }
+      },
+      "agent_sig": "57e7b1a67c44241efe8a4d75b79d22174e98bc2f97579381473b2eb15e8f0b4496d8e0e14ad1ca0f550491fc43162d61e6c598e62d032b44a7a0db478d226dce",
+      "site_claim": {
+        "action_id": "act_0001",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:29:08.203Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "6c6076ee7edd309b981cd7e3bda37921b2444822d41efcbb0bfacdac05233baa4dd0a5c6b716679a5768a8c403ceba3ce26ccfa25a99edbfc264108a8170e19c",
+      "status": "reconciled"
+    }
+  ],
   "flipped": true,
-  "seq": 0,
-  "wallet": 100
+  "seq": 1,
+  "wallet": 76
 }

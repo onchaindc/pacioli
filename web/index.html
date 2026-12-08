@@ -3,25 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Pacioli makes both sides of an agent transaction sign every receipt. Matching signatures reconcile; disagreements become public, verifiable disputes.">
+<meta name="theme-color" content="#07090b">
+<meta name="description" content="Pacioli gives every agent transaction a receipt both sides sign. Matching signatures reconcile; disagreements become public, cryptographically verifiable evidence.">
 <title>Pacioli — double-entry receipts for software agents</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6b4f'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <header class="site-header">
   <div class="container header-row">
-    <a class="brand" href="index.html">Pacioli</a>
-    <nav class="site-nav">
-      <a href="how.html">How it works</a>
+    <a class="brand" href="index.html" aria-label="Pacioli home">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+        <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+      </svg>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="how.html">Protocol</a>
       <a href="demo.html">Demo</a>
-      <a href="agent.html">Agent run</a>
+      <a href="agent.html">Agent</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
     </nav>
-    <a class="header-cta" href="demo.html">Run the demo</a>
+    <div class="header-actions">
+      <button class="kbd-btn" id="palette-open" aria-label="Open command palette">⌘ K</button>
+      <a class="header-cta" href="demo.html">Run the demo</a>
+    </div>
   </div>
 </header>
 
@@ -29,156 +40,287 @@
 
 <main>
 
-  <section data-reveal="1" class="hero container">
-    <div class="hero-grid">
-      <div>
-        <p class="kicker">Double-entry receipts for software agents</p>
-        <h1>Every transaction, signed by both sides.</h1>
-        <p class="lede">
-          Your AI agent buys from websites it does not control. Pacioli makes both parties
-          sign every receipt — what was ordered, what was delivered, what was paid.
-          Matching signatures reconcile the transaction. Mismatched ones become a public
-          dispute that anyone — or any agent — can verify with plain cryptography.
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <a class="status-pill" href="ledger.html">
+          <span class="live-dot"></span>
+          <span>Live public ledger</span>
+          <span class="sep">/</span>
+          <span class="mono">rev <span id="hero-rev">…</span></span>
+        </a>
+        <h1>Two signatures.<br><em>One story.</em></h1>
+        <p class="hero-lede">
+          AI agents now buy from merchants no human ever inspected. Pacioli gives every
+          transaction a receipt that <strong>both sides sign</strong> — what was requested,
+          what was delivered, what left the wallet. Agreement is provable. A lie becomes
+          public evidence instead of a support ticket.
         </p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="demo.html">Run the guided demo</a>
-          <a class="btn btn-outline" href="how.html">See how it works</a>
+          <a class="btn btn-primary" href="demo.html">Run the live demo <span class="arr">→</span></a>
+          <a class="btn btn-outline" href="how.html">Read the protocol</a>
         </div>
+        <ul class="hero-facts">
+          <li>ECDSA P-256</li>
+          <li>zero dependencies</li>
+          <li>verify in your browser</li>
+        </ul>
       </div>
-      <div class="hero-figure" aria-hidden="true">
-        <svg width="440" height="330" viewBox="0 0 440 330" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- receipt paper -->
-          <rect x="36" y="24" width="304" height="282" rx="10" fill="#ffffff" stroke="#cfcabf"/>
-          <text x="60" y="56" font-family="Menlo, monospace" font-size="13" fill="#1b1d1f" font-weight="700">RECEIPT act_0001</text>
-          <text x="60" y="78" font-family="Menlo, monospace" font-size="10" fill="#686d72">merchant  meridian-supply</text>
-          <text x="60" y="96" font-family="Menlo, monospace" font-size="10" fill="#686d72">item      monitor stand × 1</text>
-          <text x="60" y="114" font-family="Menlo, monospace" font-size="10" fill="#686d72">price     $24 — wallet debited</text>
-          <line x1="60" y1="132" x2="316" y2="132" stroke="#e3e0d8"/>
-          <text x="60" y="152" font-family="Menlo, monospace" font-size="10" fill="#686d72">agent    ·  delivered 1, paid $24</text>
-          <text x="60" y="170" font-family="Menlo, monospace" font-size="10" fill="#686d72">merchant ·  delivered 1, settled</text>
-          <line x1="60" y1="188" x2="316" y2="188" stroke="#e3e0d8"/>
-          <line x1="60" y1="272" x2="316" y2="272" stroke="#e3e0d8"/>
-          <!-- reconciliation stamp -->
-          <rect x="60" y="212" width="150" height="30" rx="6" fill="#ecf4ef" stroke="#0d6b4f" stroke-dasharray="4 3"/>
-          <text x="78" y="232" font-family="Menlo, monospace" font-size="11" fill="#0d6b4f" font-weight="700">RECONCILED</text>
-          <text x="60" y="294" font-family="Menlo, monospace" font-size="9" fill="#686d72">two signatures · one story · zero trust</text>
-          <!-- seals sit beside the paper — they can never overlap the text -->
-          <line x1="340" y1="100" x2="362" y2="100" stroke="#cfcabf" stroke-dasharray="3 3"/>
-          <circle cx="392" cy="100" r="26" fill="#f7f6f3" stroke="#1b1d1f" stroke-width="1.5"/>
-          <text x="392" y="97" text-anchor="middle" font-family="Menlo, monospace" font-size="7.5" fill="#1b1d1f" font-weight="700">MERCHANT</text>
-          <text x="392" y="109" text-anchor="middle" font-family="Menlo, monospace" font-size="7" fill="#1b1d1f">signed</text>
-          <line x1="340" y1="227" x2="362" y2="227" stroke="#cfcabf" stroke-dasharray="3 3"/>
-          <circle cx="392" cy="227" r="26" fill="#ecf4ef" stroke="#0d6b4f" stroke-width="1.5"/>
-          <text x="392" y="224" text-anchor="middle" font-family="Menlo, monospace" font-size="8" fill="#0d6b4f" font-weight="700">AGENT</text>
-          <text x="392" y="236" text-anchor="middle" font-family="Menlo, monospace" font-size="7" fill="#0d6b4f">signed</text>
-          <path d="M 392 126 V 201" stroke="#cfcabf" stroke-dasharray="3 3"/>
-        </svg>
+      <div class="hero-visual">
+        <div class="hero-receipt-wrap">
+          <div class="receipt-card" id="hero-receipt" aria-live="polite">
+            <div class="rc-skeleton">loading the newest receipt from the ledger…</div>
+          </div>
+        </div>
+        <div class="hero-receipt-caption"><span class="live-dot"></span> newest receipt · public ledger</div>
       </div>
     </div>
   </section>
 
   <div class="container">
-    <div id="m-ticker" aria-hidden="true"></div>
-    <div data-reveal="2" class="stat-strip">
-      <div class="stat"><b id="stat-receipts">—</b><span>receipts signed on this deployment</span></div>
-      <div class="stat"><b class="red" id="stat-disputes">—</b><span>disputes caught in public</span></div>
-      <div class="stat"><b id="stat-meridian">—</b><span>Meridian Supply trust score</span></div>
-      <div class="stat"><b id="stat-cobalt">—</b><span>Cobalt Digital trust score</span></div>
+    <div class="tape" id="home-tape">
+      <div class="tape-label"><span class="live-dot"></span> live tape</div>
+      <div class="tape-items"><div class="tape-empty">loading activity…</div></div>
     </div>
   </div>
 
-  <section data-reveal="3" class="prose container">
-    <h2>The problem with agent commerce</h2>
-    <p>
-      An AI agent pays a website it has never dealt with before. The site reports success;
-      nothing actually ships. What can the agent — or the person who delegated to it — point
-      to as evidence? Today: a private server log the site itself controls, a support ticket,
-      or a star rating nobody can audit. None of that is <b>evidence</b>, and none of it can
-      another agent weigh before making the same mistake.
-    </p>
-    <p>
-      The failure is not dishonesty by default — most merchants are honest. The failure is
-      that when accounts disagree, there is no shared record that says who is right, and no
-      way to prove anything without trusting one of the disputing parties.
-    </p>
-  </section>
-
-  <section data-reveal="4" class="prose container">
-    <h2>The fix is five hundred years old</h2>
-    <p>
-      In 1494, Luca Pacioli codified double-entry bookkeeping: record every transaction from
-      two independent perspectives, and require the two records to agree. That single
-      discipline is what made commerce auditable at scale.
-    </p>
-    <p>
-      Pacioli applies the same rule to agent commerce, with one upgrade — the two records are
-      <b>cryptographically signed</b>. The agent signs what it requested and what it observed.
-      The merchant signs what it served. When both signatures tell the same story, the
-      transaction <b>reconciles</b>. When they do not, the disagreement itself is the
-      evidence: two valid signatures, two different stories, public forever.
-    </p>
-  </section>
-
-  <section data-reveal="6" class="container" style="padding-top: 48px;">
-    <div class="cards-3">
-      <div class="card">
-        <p class="card-label">Principle 01</p>
-        <h3>Both sides sign</h3>
-        <p>The agent's signature covers buyer-verifiable outcomes: what actually arrived and what actually left the wallet. The merchant cannot forge it.</p>
+  <section class="section-kpis">
+    <div class="container">
+      <div class="section-head compact">
+        <div>
+          <p class="eyebrow">The ledger right now</p>
+          <h2>Live numbers, recomputed from signatures.</h2>
+        </div>
+        <span class="kpi-updated" id="kpi-updated">syncing…</span>
       </div>
-      <div class="card">
-        <p class="card-label">Principle 02</p>
-        <h3>Agreement reconciles</h3>
-        <p>Two valid signatures describing the same outcome make a reconciled receipt. That — nothing else — is what a trust score counts.</p>
-      </div>
-      <div class="card">
-        <p class="card-label">Principle 03</p>
-        <h3>Disagreement is public</h3>
-        <p>A dispute is not an error to hide. It is two valid signatures telling two different stories, attached to the ledger for anyone to inspect.</p>
+      <div class="kpis">
+        <div class="kpi">
+          <span class="kpi-label">Receipts signed</span>
+          <b class="kpi-value" id="stat-receipts">—</b>
+          <span class="kpi-sub">on this deployment</span>
+        </div>
+        <div class="kpi danger">
+          <span class="kpi-label">Disputes caught</span>
+          <b class="kpi-value" id="stat-disputes">—</b>
+          <span class="kpi-sub">public and permanent</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Meridian Supply</span>
+          <b class="kpi-value" id="stat-meridian">—</b>
+          <span class="kpi-sub">trust score / 100</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Cobalt Digital</span>
+          <b class="kpi-value" id="stat-cobalt">—</b>
+          <span class="kpi-sub">trust score / 100</span>
+        </div>
       </div>
     </div>
   </section>
 
-  <section data-reveal="5" class="prose container">
-    <h2>How to use this site</h2>
-    <p>This site is a working protocol, not a mock-up. Five ways in, five minutes total:</p>
-    <ol class="use-list">
-      <li>
-        <a href="demo.html">
-          <span class="use-n">1</span>
-          <span class="use-t">Run the guided demo</span>
-          <span class="use-d">Five steps, each explained as it happens — honest orders, an undo, a point of no return, and two caught lies.</span>
+  <section class="section">
+    <div class="container split" data-reveal="1">
+      <div class="split-copy">
+        <p class="eyebrow">The problem</p>
+        <h2>A receipt you cannot verify is just a promise.</h2>
+        <p>
+          An agent pays a website it has never dealt with. The site reports success.
+          Nothing actually ships. What can the agent — or the person who delegated to it —
+          point to as evidence?
+        </p>
+        <p>
+          Today: a private server log the site itself controls, a support ticket, or a star
+          rating nobody can audit. <strong>None of that is evidence</strong>, and no other agent
+          can weigh it before making the same mistake.
+        </p>
+        <p>
+          The failure is not dishonesty by default. It is that when accounts disagree, there is
+          no shared record that says what happened — and no way to prove anything without
+          trusting one of the disputing parties.
+        </p>
+      </div>
+      <div class="split-visual">
+        <div class="evidence-card">
+          <div class="evidence-head">
+            <span class="mono">act_0007</span>
+            <span class="status disputed">disputed</span>
+          </div>
+          <div class="evidence-row head"><span>assertion</span><span>agent observed</span><span>merchant signed</span></div>
+          <div class="evidence-row"><span>delivered</span><span class="v">0 units</span><span class="v bad">1 unit</span></div>
+          <div class="evidence-row"><span>wallet</span><span class="v bad">credited $0</span><span class="v">credits $9</span></div>
+          <div class="evidence-row"><span>signatures</span><span class="v">valid</span><span class="v">valid</span></div>
+          <div class="evidence-note">Both signatures check out. The stories do not. That gap is the evidence — public, permanent, and readable by any agent.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt">
+    <div class="container">
+      <div class="section-head" data-reveal="1">
+        <p class="eyebrow">The mechanism</p>
+        <h2>The fix is five hundred years old.</h2>
+        <p class="section-lede">
+          In 1494 Luca Pacioli codified double-entry bookkeeping: record every transaction from
+          two independent perspectives, and require the records to agree. Pacioli applies the
+          same rule to agent commerce, with one upgrade — both records are cryptographically signed.
+        </p>
+      </div>
+      <div class="bento">
+        <div class="bcard" data-reveal="1">
+          <div class="bicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M14 8l-4 8M10 8l4 8"/></svg></div>
+          <h3>Canonical JSON</h3>
+          <p>Keys sorted recursively. Integers only. Undefined dropped. Anyone can re-serialize a claim in any order and reach the same bytes — that is what makes “both sides signed the same thing” meaningful.</p>
+          <div class="bcard-foot">one form · one byte string</div>
+        </div>
+        <div class="bcard span-2 feature" data-reveal="2">
+          <div class="bicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.4-2.9 7.5-7 9-4.1-1.5-7-4.6-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 9.7"/></svg></div>
+          <h3>Both sides sign their own half of the story</h3>
+          <p>The agent signs what it requested <em>and</em> what it observed: delivered quantity, wallet movement. The merchant signs what it claims it served. Neither can forge the other's half — disputes are two <em>valid</em> signatures telling different stories, not a broken one.</p>
+          <div class="mini-formula"><b>agent_claim</b> → ECDSA P-256 → 64-byte signature<br><b>site_claim</b> &nbsp;→ ECDSA P-256 → 64-byte signature</div>
+        </div>
+        <div class="bcard" data-reveal="3">
+          <div class="bicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></div>
+          <h3>Agreement reconciles</h3>
+          <p>Two valid signatures describing the same outcome produce a reconciled receipt. That — nothing else — is what a trust score counts.</p>
+          <div class="bcard-foot">verified by anyone, forever</div>
+        </div>
+        <div class="bcard" data-reveal="4">
+          <div class="bicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+          <h3>Disagreement is public</h3>
+          <p>The exact field that differs is attached to the receipt permanently. The merchant's score falls and a site-wide flag follows the evidence.</p>
+          <div class="bcard-foot">not an error — evidence</div>
+        </div>
+        <div class="bcard" data-reveal="5">
+          <div class="bicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></div>
+          <h3>Undo is a new receipt</h3>
+          <p>Compensable orders hold a 10-minute window. Rolling one back appends a second double-signed pair bound to the original. Nothing is ever deleted.</p>
+          <div class="bcard-foot">the ledger only grows</div>
+        </div>
+        <div class="bcard" data-reveal="6">
+          <div class="bicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+          <h3>The point of no return needs a human</h3>
+          <p>Instant orders settle immediately and can never be undone. The agent refuses to sign until a human explicitly confirms — the gate is protocol, not UI.</p>
+          <div class="bcard-foot">no undo exists</div>
+        </div>
+        <div class="bcard span-2" data-reveal="7">
+          <div class="bicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16"/><path d="M8 15v-4M12 15V8M16 15v-6"/></svg></div>
+          <h3>Trust is arithmetic</h3>
+          <p>No ratings typed by anyone; just signed outcomes, counted in public. Any agent can recompute a merchant's score from the raw ledger and get the same answer.</p>
+          <div class="mini-formula">score = 100 × <b>reconciled</b> ÷ (reconciled + disputed) &nbsp;·&nbsp; any dispute ⇒ <b>publicly flagged</b></div>
+          <div class="bcard-foot">computed, not claimed</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="section-head" data-reveal="1">
+        <p class="eyebrow">Walk the protocol</p>
+        <h2>Five minutes. Nothing simulated.</h2>
+        <p class="section-lede">
+          Same handler, same routes, same signatures as the deployment. Every button on this
+          site presses the real API.
+        </p>
+      </div>
+      <div class="route-cards">
+        <a class="route-card" href="demo.html" data-reveal="1">
+          <span class="route-no">01 / GUIDED</span>
+          <h3>Run the guided demo</h3>
+          <p>Five steps: honest orders, an undo, a human confirmation gate, and two caught lies — explained as they happen.</p>
+          <span class="route-arrow">→</span>
         </a>
-      </li>
-      <li>
-        <a href="agent.html">
-          <span class="use-n">2</span>
-          <span class="use-t">Send the agent on a shopping run</span>
-          <span class="use-d">No buttons — the agent reads trust evidence, plans a budget, buys, verifies every signature itself, and reacts when a merchant lies.</span>
+        <a class="route-card" href="agent.html" data-reveal="2">
+          <span class="route-no">02 / AUTONOMOUS</span>
+          <h3>Send the agent shopping</h3>
+          <p>It reads trust evidence, plans inside a budget, buys over the API and verifies every signature locally in your tab.</p>
+          <span class="route-arrow">→</span>
         </a>
-      </li>
-      <li>
-        <a href="ledger.html">
-          <span class="use-n">3</span>
-          <span class="use-t">Watch the live ledger</span>
-          <span class="use-d">Every receipt, both signatures, both sides' claims — compared field by field, persisted across redeploys.</span>
+        <a class="route-card" href="ledger.html" data-reveal="3">
+          <span class="route-no">03 / EVIDENCE</span>
+          <h3>Inspect the live ledger</h3>
+          <p>Every receipt, both claims, both signatures. Filter by status, search by merchant, open any receipt as evidence.</p>
+          <span class="route-arrow">→</span>
         </a>
-      </li>
-      <li>
-        <a href="verify.html">
-          <span class="use-n">4</span>
-          <span class="use-t">Verify a receipt yourself</span>
-          <span class="use-d">In your browser, with WebCrypto, against published keys. Then break one on purpose with the tamper test.</span>
+        <a class="route-card" href="verify.html" data-reveal="1">
+          <span class="route-no">04 / PROOF</span>
+          <h3>Verify it yourself</h3>
+          <p>WebCrypto in your browser against published keys. Then break a claim on purpose and watch the forgery fail.</p>
+          <span class="route-arrow">→</span>
         </a>
-      </li>
-      <li>
-        <a href="api.html">
-          <span class="use-n">5</span>
-          <span class="use-t">Drive the API directly</span>
-          <span class="use-d">Software agents are first-class clients — the same endpoints the page uses, CORS open to all.</span>
+        <a class="route-card" href="api.html" data-reveal="2">
+          <span class="route-no">05 / BUILD</span>
+          <h3>Drive the API</h3>
+          <p>Public HTTP, CORS open, no signup. Endpoint reference plus an in-page playground that sends real requests.</p>
+          <span class="route-arrow">→</span>
         </a>
-      </li>
-    </ol>
+        <a class="route-card" href="how.html" data-reveal="3">
+          <span class="route-no">06 / THEORY</span>
+          <h3>Read the protocol</h3>
+          <p>Canonicalization, reconciliation, reversibility classes and the honest limits — explained from first principles.</p>
+          <span class="route-arrow">→</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt">
+    <div class="container proof-grid" data-reveal="1">
+      <div class="proof-copy">
+        <p class="eyebrow">Proof without trust</p>
+        <h2>The server is not the authority. The signature is.</h2>
+        <p>
+          Every signing key is published on the ledger and in the API. A receipt carries both
+          raw 64-byte signatures over canonical JSON, so any browser can re-check it with
+          WebCrypto — no library, no plugin, no trust in this deployment.
+        </p>
+        <ul class="check-list">
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><span>Public keys with human-readable fingerprints, published on every read.</span></li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><span>No blockchain, no wallet, no plugin — HTTPS, JSON and ECDSA.</span></li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><span>The whole protocol is one zero-dependency serverless function.</span></li>
+        </ul>
+        <div class="hero-actions" style="margin-top: 28px; margin-bottom: 0;">
+          <a class="btn btn-outline" href="verify.html">Verify a receipt</a>
+          <a class="btn btn-ghost" href="api.html">Read the API <span class="arr">→</span></a>
+        </div>
+      </div>
+      <div class="code">
+        <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">verify.mjs</span><button class="copy" data-copy="const s = await fetch('/api/state').then(r =&gt; r.json());
+const r = s.receipts.at(-1);
+const key = await crypto.subtle.importKey('spki',
+  hex(s.keys.agent.public_key), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+const ok = await crypto.subtle.verify(
+  { name: 'ECDSA', hash: 'SHA-256' }, key, hex(r.agent_sig),
+  new TextEncoder().encode(canon(r.agent_claim)));">copy</button></div>
+        <pre><span class="c">// no server trust — just public bytes and a public key</span>
+<span class="k">const</span> s = <span class="k">await</span> fetch(<span class="s">'/api/state'</span>).then(r =&gt; r.json());
+<span class="k">const</span> r = s.receipts.at(-1);
+
+<span class="k">const</span> key = <span class="k">await</span> crypto.subtle.importKey(<span class="s">'spki'</span>,
+  hex(s.keys.agent.public_key),
+  { name: <span class="s">'ECDSA'</span>, namedCurve: <span class="s">'P-256'</span> }, <span class="k">false</span>, [<span class="s">'verify'</span>]);
+
+<span class="k">const</span> ok = <span class="k">await</span> crypto.subtle.verify(
+  { name: <span class="s">'ECDSA'</span>, hash: <span class="s">'SHA-256'</span> },
+  key, hex(r.agent_sig),
+  <span class="k">new</span> TextEncoder().encode(canon(r.agent_claim))
+); <span class="c">// true — and the merchant cannot forge it</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top: 20px;">
+    <div class="container">
+      <div class="cta-band" data-reveal="1">
+        <h2>See a lie become<br><em class="serif" style="font-style:italic;color:var(--mint)">evidence.</em></h2>
+        <p>Run the five-step demo against the live ledger. No signup, no wallet, no mock data.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="demo.html">Start the demo <span class="arr">→</span></a>
+          <a class="btn btn-outline" href="agent.html">Watch the agent run</a>
+        </div>
+      </div>
+    </div>
   </section>
 
 </main>
@@ -186,9 +328,17 @@
 <footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
-      <div>
-        <h4>Pacioli</h4>
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Pacioli home">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+            <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+          </svg>
+          <span class="brand-name">Pacioli</span>
+        </a>
         <p>Double-entry receipts for software agents. Named after Luca Pacioli, who codified double-entry bookkeeping in 1494.</p>
+        <div class="footer-status" id="footer-status"><span class="live-dot"></span> live ledger</div>
       </div>
       <div>
         <h4>Explore</h4>
@@ -204,19 +354,20 @@
       <div>
         <h4>Reference</h4>
         <ul>
-          <li><a href="https://github.com/onchaindc/pacioli">GitHub — onchaindc/pacioli</a></li>
-          <li><a href="https://pacioli-rosy.vercel.app/api/state">GET /api/state</a></li>
-          <li>MIT license</li>
-          <li>Built for the Open Agentic Web Challenge</li>
+          <li><a href="https://github.com/onchaindc/pacioli">GitHub repository</a></li>
+          <li><a href="/api/state">GET /api/state</a></li>
+          <li><a href="/.well-known/pacioli.json">Agent manifest</a></li>
+          <li>MIT licensed</li>
         </ul>
       </div>
     </div>
     <div class="footer-base">
-      <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
-      <span class="mono dim tiny" id="ledger-meta"></span>
-      <span>No blockchain · no wallet · no plugin — just signatures over canonical JSON</span>
+      <span>© 2026 Pacioli — two signatures, one story.</span>
+      <span class="mono" id="ledger-meta"></span>
+      <span>ECDSA P-256 · canonical JSON · WebCrypto</span>
     </div>
   </div>
+  <div class="footer-wordmark" aria-hidden="true">PAC IOLI</div>
 </footer>
 
 <div id="toast" hidden></div>

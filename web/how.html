@@ -3,25 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07090b">
 <meta name="description" content="How Pacioli works: canonical JSON, two signatures per transaction, reconciliation, public disputes, undo windows and trust scores.">
 <title>How it works — Pacioli</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6b4f'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <header class="site-header">
   <div class="container header-row">
-    <a class="brand" href="index.html">Pacioli</a>
-    <nav class="site-nav">
-      <a href="how.html">How it works</a>
+    <a class="brand" href="index.html" aria-label="Pacioli home">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+        <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+      </svg>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="how.html">Protocol</a>
       <a href="demo.html">Demo</a>
-      <a href="agent.html">Agent run</a>
+      <a href="agent.html">Agent</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
     </nav>
-    <a class="header-cta" href="demo.html">Run the demo</a>
+    <div class="header-actions">
+      <button class="kbd-btn" id="palette-open" aria-label="Open command palette">⌘ K</button>
+      <a class="header-cta" href="demo.html">Run the demo</a>
+    </div>
   </div>
 </header>
 
@@ -29,219 +40,247 @@
 
 <main>
 
-  <section data-reveal="1" class="page-head container">
-    <p class="kicker">How it works</p>
-    <h1>Five hundred years of bookkeeping, applied to agents.</h1>
+  <section class="page-head container" data-reveal="1">
+    <p class="kicker">The protocol</p>
+    <h1>Five hundred years of bookkeeping, <em>applied to agents.</em></h1>
     <p class="lede">
-      Six ideas, no jargon left unexplained. When you are done, the <a href="demo.html">guided
-      demo</a> runs the whole protocol in front of you — and the <a href="verify.html">verify
-      page</a> lets you prove every claim with your own browser.
+      Seven ideas, no jargon left unexplained. When you are done, the
+      <a href="demo.html">guided demo</a> runs the whole protocol in front of you — and the
+      <a href="verify.html">verify page</a> lets you prove every claim with your own browser.
     </p>
   </section>
 
-  <section data-reveal="2" class="chapter container">
-    <h2><span class="chapter-num">01</span>Every claim is canonical JSON</h2>
-    <p>
-      A signature is only meaningful if both parties sign <strong>exactly the same bytes</strong>.
-      Two computers serializing the same data would naturally produce different text — different
-      key order, different spacing — and a signature over one text would not verify against the
-      other. Pacioli therefore serializes every claim in a canonical form: keys sorted
-      recursively, integers only (money and quantities are integers, never floats), everything
-      else dropped.
-    </p>
-    <p>
-      That means anyone can take a claim, re-serialize it in any key order, and arrive at the
-      same bytes — the foundation that makes <code>both sides signed the same thing</code> a
-      verifiable statement instead of an promise.
-    </p>
-    <pre class="code">{"item":"webcam","price":12,"qty":1}        ← written one way
-{"price":12,"qty":1,"item":"webcam"}        ← written another way
-{"item":"webcam","price":12,"qty":1}        ← canonical form: keys sorted, integers only
-                                              one form, one byte string, one signature</pre>
-  </section>
+  <div class="container docs-grid">
+    <nav class="toc" aria-label="On this page">
+      <span class="toc-label">On this page</span>
+      <a href="#canonical">01 · Canonical JSON</a>
+      <a href="#signatures">02 · Two signatures</a>
+      <a href="#reconcile">03 · Reconciliation</a>
+      <a href="#reversibility">04 · Reversibility</a>
+      <a href="#trust">05 · Trust arithmetic</a>
+      <a href="#proof">06 · Proof, limits</a>
+      <a href="#anatomy">07 · Receipt anatomy</a>
+    </nav>
 
-  <section data-reveal="3" class="chapter container">
-    <h2><span class="chapter-num">02</span>Both parties sign — different halves of the story</h2>
-    <p>
-      Each side signs a <strong>claim</strong> about the same transaction, from its own
-      perspective. The agent signs what it requested <em>and</em> what it observed afterwards:
-      did the delivery actually arrive (<code>delivered_qty</code>)? Did the money actually
-      leave the wallet (<code>wallet_debited</code>)? These are <strong>buyer-verifiable
-      outcomes</strong> — facts only the buyer can assert truthfully, and that the merchant
-      cannot forge, because forging would require the agent's private key.
-    </p>
-    <p>
-      The merchant signs what it claims it served: what it delivered, whether it settled.
-      Both claims reference the same <code>action_id</code> and order terms, so they describe
-      one transaction — but the outcome fields are asserted independently.
-    </p>
-    <div class="figure">
-      <svg width="640" height="170" viewBox="0 0 640 170" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#686d72"/></marker>
-        </defs>
-        <!-- agent box -->
-        <rect x="30" y="55" width="170" height="64" rx="10" fill="#ecf4ef" stroke="#0d6b4f"/>
-        <text x="115" y="80" text-anchor="middle" font-family="Menlo, monospace" font-size="12" fill="#0d6b4f" font-weight="700">AGENT</text>
-        <text x="115" y="98" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#0d6b4f">signs: request + observed</text>
-        <!-- merchant box -->
-        <rect x="440" y="55" width="170" height="64" rx="10" fill="#f7f6f3" stroke="#1b1d1f"/>
-        <text x="525" y="80" text-anchor="middle" font-family="Menlo, monospace" font-size="12" fill="#1b1d1f" font-weight="700">MERCHANT</text>
-        <text x="525" y="98" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#1b1d1f">signs: what it served</text>
-        <!-- arrows to receipt -->
-        <path d="M 205 87 H 285" stroke="#686d72" stroke-width="1.2" marker-end="url(#arr)"/>
-        <path d="M 435 87 H 355" stroke="#686d72" stroke-width="1.2" marker-end="url(#arr)"/>
-        <!-- receipt -->
-        <rect x="290" y="42" width="60" height="90" rx="6" fill="#ffffff" stroke="#cfcabf"/>
-        <line x1="300" y1="62" x2="340" y2="62" stroke="#e3e0d8"/>
-        <line x1="300" y1="76" x2="340" y2="76" stroke="#e3e0d8"/>
-        <line x1="300" y1="90" x2="340" y2="90" stroke="#e3e0d8"/>
-        <circle cx="320" cy="114" r="10" fill="#ecf4ef" stroke="#0d6b4f"/>
-        <circle cx="304" cy="114" r="10" fill="#f7f6f3" stroke="#1b1d1f"/>
-        <!-- caption line -->
-        <text x="320" y="155" text-anchor="middle" font-family="Menlo, monospace" font-size="10" fill="#686d72">one receipt · two signatures · one canonical form</text>
-      </svg>
-      <p class="figure-cap">Fig. 1 — The agent and the merchant independently sign claims over the same action_id. Neither can forge the other's half.</p>
+    <div class="doc-body">
+
+      <section class="chapter" id="canonical">
+        <h2><span class="chapter-num">01</span>Every claim is canonical JSON</h2>
+        <p>
+          A signature is only meaningful if both parties sign <strong>exactly the same bytes</strong>.
+          Two computers serializing the same data would naturally produce different text — different
+          key order, different spacing — and a signature over one text would not verify against the
+          other. Pacioli therefore serializes every claim in a canonical form: keys sorted
+          recursively, integers only (money and quantities are integers, never floats), everything
+          else dropped.
+        </p>
+        <div class="code">
+          <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">canonicalization</span><button class="copy" data-copy="{&quot;item&quot;:&quot;webcam&quot;,&quot;price&quot;:12,&quot;qty&quot;:1}">copy</button></div>
+          <pre>{<span class="s">"item"</span>:<span class="s">"webcam"</span>,<span class="s">"price"</span>:<span class="n">12</span>,<span class="s">"qty"</span>:<span class="n">1</span>}        <span class="c">← written one way</span>
+{<span class="s">"price"</span>:<span class="n">12</span>,<span class="s">"qty"</span>:<span class="n">1</span>,<span class="s">"item"</span>:<span class="s">"webcam"</span>}        <span class="c">← written another way</span>
+{<span class="s">"item"</span>:<span class="s">"webcam"</span>,<span class="s">"price"</span>:<span class="n">12</span>,<span class="s">"qty"</span>:<span class="n">1</span>}        <span class="c">← canonical: one form, one byte string</span></pre>
+        </div>
+        <p>
+          That means anyone can take a claim, re-serialize it in any key order, and arrive at the
+          same bytes — the foundation that makes <code>both sides signed the same thing</code> a
+          verifiable statement instead of a promise.
+        </p>
+      </section>
+
+      <section class="chapter" id="signatures">
+        <h2><span class="chapter-num">02</span>Both parties sign — different halves of the story</h2>
+        <p>
+          Each side signs a <strong>claim</strong> about the same transaction, from its own
+          perspective. The agent signs what it requested <em>and</em> what it observed afterwards:
+          did the delivery actually arrive (<code>delivered_qty</code>)? Did the money actually
+          leave the wallet (<code>wallet_debited</code>)? These are <strong>buyer-verifiable
+          outcomes</strong> — facts only the buyer can assert truthfully, and that the merchant
+          cannot forge without the agent's private key.
+        </p>
+        <p>
+          The merchant signs what it claims it served: what it delivered, whether it settled. Both
+          claims reference the same <code>action_id</code> and order terms, so they describe one
+          transaction — but the outcome fields are asserted independently.
+        </p>
+        <div class="figure">
+          <svg viewBox="0 0 680 180" role="img" aria-label="Agent and merchant both sign a claim about the same receipt" style="font-family:'JetBrains Mono',monospace">
+            <rect x="24" y="52" width="196" height="76" rx="12" fill="rgba(67,230,160,.06)" stroke="#43e6a0" stroke-opacity=".45"/>
+            <text x="122" y="82" text-anchor="middle" font-size="12" font-weight="600" fill="#43e6a0">AGENT</text>
+            <text x="122" y="101" text-anchor="middle" font-size="9.5" fill="#8b969e">signs request + observed</text>
+            <rect x="460" y="52" width="196" height="76" rx="12" fill="rgba(255,255,255,.03)" stroke="#2a343b"/>
+            <text x="558" y="82" text-anchor="middle" font-size="12" font-weight="600" fill="#c6d0d6">MERCHANT</text>
+            <text x="558" y="101" text-anchor="middle" font-size="9.5" fill="#8b969e">signs what it served</text>
+            <path d="M226 90 H292" stroke="#5d686f" stroke-width="1.2" marker-end="url(#a1)"/>
+            <path d="M454 90 H388" stroke="#5d686f" stroke-width="1.2" marker-end="url(#a1)"/>
+            <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5d686f"/></marker></defs>
+            <rect x="300" y="42" width="146" height="96" rx="10" fill="#0d1115" stroke="#2a343b"/>
+            <text x="373" y="66" text-anchor="middle" font-size="8.5" letter-spacing="1.6" fill="#5d686f">RECEIPT</text>
+            <line x1="316" y1="80" x2="430" y2="80" stroke="#1c242a"/>
+            <line x1="316" y1="92" x2="430" y2="92" stroke="#1c242a"/>
+            <line x1="316" y1="104" x2="430" y2="104" stroke="#1c242a"/>
+            <circle cx="358" cy="121" r="9" fill="rgba(67,230,160,.1)" stroke="#43e6a0" stroke-opacity=".6"/>
+            <circle cx="388" cy="121" r="9" fill="rgba(142,201,255,.09)" stroke="#8ec9ff" stroke-opacity=".55"/>
+            <text x="373" y="158" text-anchor="middle" font-size="9" fill="#5d686f">one action_id · two signatures · one canonical form</text>
+          </svg>
+          <p class="figure-cap">The agent and the merchant independently sign claims over the same action_id. Neither can forge the other's half.</p>
+        </div>
+      </section>
+
+      <section class="chapter" id="reconcile">
+        <h2><span class="chapter-num">03</span>Agreement reconciles — disagreement is a public dispute</h2>
+        <p>
+          The server compares the outcome fields <strong>both sides assert</strong>. If they agree,
+          the receipt is <code>reconciled</code> — the only state a trust score rewards. If they
+          differ, the receipt is <code>disputed</code>: the exact field-level disagreement is
+          attached to the receipt permanently, and nothing is hidden or overwritten. Crucially,
+          both signatures on a disputed receipt are still <strong>valid</strong> — a dispute is not
+          a broken signature, it is two intact signatures telling two different stories.
+        </p>
+        <div class="figure">
+          <svg viewBox="0 0 680 214" role="img" aria-label="Comparison splits into reconciled or disputed" style="font-family:'JetBrains Mono',monospace">
+            <text x="340" y="22" text-anchor="middle" font-size="9.5" fill="#8b969e">compare observed fields</text>
+            <circle cx="340" cy="38" r="4" fill="#eef3f5"/>
+            <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5d686f"/></marker></defs>
+            <path d="M338 43 C338 72, 190 62, 174 92" stroke="#43e6a0" stroke-width="1.3" fill="none" marker-end="url(#a2)"/>
+            <path d="M342 43 C342 72, 490 62, 506 92" stroke="#ff7f7f" stroke-width="1.3" fill="none" marker-end="url(#a2)"/>
+            <rect x="48" y="96" width="252" height="88" rx="12" fill="rgba(67,230,160,.06)" stroke="#43e6a0" stroke-opacity=".4"/>
+            <text x="174" y="121" text-anchor="middle" font-size="11" font-weight="600" fill="#43e6a0">SAME STORY</text>
+            <text x="174" y="140" text-anchor="middle" font-size="9.5" fill="#8b969e">reconciled — counts toward trust</text>
+            <text x="174" y="156" text-anchor="middle" font-size="9.5" fill="#8b969e">merchant score holds at 100</text>
+            <rect x="380" y="96" width="252" height="88" rx="12" fill="rgba(255,96,96,.06)" stroke="#ff7f7f" stroke-opacity=".4"/>
+            <text x="506" y="121" text-anchor="middle" font-size="11" font-weight="600" fill="#ff7f7f">DIFFERENT STORIES</text>
+            <text x="506" y="140" text-anchor="middle" font-size="9.5" fill="#8b969e">disputed — public, permanent, flagged</text>
+            <text x="506" y="156" text-anchor="middle" font-size="9.5" fill="#8b969e">both signatures still valid</text>
+            <text x="340" y="203" text-anchor="middle" font-size="9" fill="#5d686f">e.g. agent observed delivered_qty 0 · merchant signed delivered_qty 1</text>
+          </svg>
+          <p class="figure-cap">Reconciliation compares independent assertions — it does not check signatures. A dispute exposes the exact field that differs.</p>
+        </div>
+      </section>
+
+      <section class="chapter" id="reversibility">
+        <h2><span class="chapter-num">04</span>Undo windows and the point of no return</h2>
+        <p>
+          Every order is created in one of two reversibility classes, and the class is signed into
+          the receipt itself. A <strong>compensable</strong> order keeps a 10-minute undo window.
+          Rolling it back does not delete anything — the ledger only grows — instead a
+          <strong>compensation receipt</strong> is appended, itself double-signed and bound to the
+          original. The original stays visible forever, marked <code>rolled_back</code>.
+        </p>
+        <p>
+          An <strong>instant</strong> order has no undo window at all: it settles immediately and
+          can never be compensated. That is exactly why the agent <strong>refuses to sign it until
+          a human explicitly confirms</strong> — the API returns a refusal with the exact order
+          preview, and only proceeds when the request carries <code>confirm: true</code>.
+          Irreversible actions require a human in the loop. The gate is part of the protocol, not a
+          UI decoration.
+        </p>
+        <div class="figure">
+          <svg viewBox="0 0 680 190" role="img" aria-label="Compensable orders have a ten-minute undo window; instant orders require a human confirm gate" style="font-family:'JetBrains Mono',monospace">
+            <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5d686f"/></marker></defs>
+            <text x="30" y="38" font-size="10" font-weight="600" fill="#43e6a0" letter-spacing="1">COMPENSABLE</text>
+            <line x1="30" y1="62" x2="470" y2="62" stroke="#43e6a0" stroke-opacity=".55" stroke-width="1.3" marker-end="url(#a3)"/>
+            <text x="484" y="66" font-size="9.5" fill="#43e6a0">reconciled</text>
+            <rect x="30" y="47" width="196" height="30" rx="15" fill="rgba(67,230,160,.07)" stroke="#43e6a0" stroke-opacity=".4" stroke-dasharray="4 3"/>
+            <text x="128" y="66" text-anchor="middle" font-size="9" fill="#43e6a0">10-minute undo window</text>
+            <path d="M226 78 C226 98, 156 98, 136 114" stroke="#43e6a0" stroke-opacity=".6" stroke-width="1.1" fill="none" marker-end="url(#a3)"/>
+            <text x="30" y="130" font-size="9.5" fill="#8b969e">roll back → a second double-signed compensation receipt, bound to the original</text>
+            <text x="30" y="158" font-size="10" font-weight="600" fill="#ffc46b" letter-spacing="1">INSTANT</text>
+            <line x1="126" y1="154" x2="470" y2="154" stroke="#ffc46b" stroke-opacity=".5" stroke-width="1.3" marker-end="url(#a3)"/>
+            <text x="484" y="158" font-size="9.5" fill="#ffc46b">permanent</text>
+            <rect x="126" y="139" width="152" height="30" rx="15" fill="rgba(255,196,107,.07)" stroke="#ffc46b" stroke-opacity=".4"/>
+            <text x="202" y="158" text-anchor="middle" font-size="9" fill="#ffc46b">human confirm gate</text>
+            <text x="516" y="184" text-anchor="end" font-size="9" fill="#5d686f">no undo exists — that is why the agent pauses</text>
+          </svg>
+          <p class="figure-cap">Reversibility is signed into the receipt. The undo window appends new receipts; the instant lane requires explicit human confirmation before the agent signs.</p>
+        </div>
+      </section>
+
+      <section class="chapter" id="trust">
+        <h2><span class="chapter-num">05</span>Trust scores — computed, not claimed</h2>
+        <p>
+          A merchant's trust score is derived from its receipts, and only reconciled receipts count
+          in its favor. Disputed receipts drag the score down and flip a public flag. Rolled-back
+          orders count against nobody — the system worked as designed. Nothing here is a rating
+          someone typed in; it is arithmetic over signed evidence.
+        </p>
+        <div class="formula">
+          score = 100 × <b>reconciled</b> ÷ (reconciled + disputed) &nbsp;·&nbsp; any dispute ⇒ <b>publicly flagged</b>
+        </div>
+        <p>
+          Because the inputs are signed, any agent can recompute the score from the raw ledger — and
+          get the same answer. Trust stops being a number some platform hands you and becomes a
+          function you can evaluate yourself.
+        </p>
+      </section>
+
+      <section class="chapter" id="proof">
+        <h2><span class="chapter-num">06</span>Proof without trust — and what it cannot do</h2>
+        <p>
+          Every signing key is published on the <a href="ledger.html">ledger page</a> and via the
+          API. Given a receipt and the public keys, <strong>anyone</strong> — a person, another
+          agent, an auditor — can re-verify both signatures offline, forever. The server is not
+          trusted for this step; it is just one more copy of public data.
+        </p>
+        <p>
+          <strong>What this cannot do:</strong> matching signatures prove consistency, not truth. If
+          the agent and the merchant lied in exactly the same way, the receipts would reconcile.
+          That is why the agent's half covers buyer-verifiable outcomes — what physically arrived,
+          what the wallet actually did — which the merchant cannot forge. It is also why the
+          project is explicit about what a <em>simulation</em> is.
+        </p>
+        <div class="callout">
+          <h3>Honest limitations</h3>
+          <p>
+            Consistency, not truth. A dishonest merchant is simulated here — the point is that the
+            protocol catches the lie, not that it models every real attacker. And without durable
+            storage configured, each instance holds its own in-memory ledger and says so, rather
+            than pretending otherwise.
+          </p>
+        </div>
+      </section>
+
+      <section class="chapter" id="anatomy" style="border-bottom:0;margin-bottom:0;padding-bottom:16px;">
+        <h2><span class="chapter-num">07</span>Anatomy of a receipt — click any field</h2>
+        <p>A real receipt, field by field. Click a row to see what it means and who it protects.</p>
+        <div class="anatomy-grid">
+          <table class="anat-table"><tbody id="anat-table"></tbody></table>
+          <div class="anat-explain">
+            <h3 id="anat-title">Select a field</h3>
+            <p id="anat-text">Each row is one field of the receipt JSON returned by the API. Click it to see what it means, who asserts it, and what it protects.</p>
+          </div>
+        </div>
+        <div class="hero-actions" style="margin-top: 26px; margin-bottom: 0;">
+          <a class="btn btn-primary" href="demo.html">See it run <span class="arr">→</span></a>
+          <a class="btn btn-outline" href="api.html">Read the API</a>
+        </div>
+      </section>
+
     </div>
-  </section>
-
-  <section data-reveal="4" class="chapter container">
-    <h2><span class="chapter-num">03</span>Agreement reconciles — disagreement is a public dispute</h2>
-    <p>
-      The server compares the outcome fields <strong>both sides assert</strong>. If they agree,
-      the receipt is <code>reconciled</code> — and that is the only state a trust score rewards.
-      If they differ, the receipt is <code>disputed</code>: the exact field-level disagreement is
-      attached to the receipt permanently, and nothing is hidden or overwritten. Crucially, both
-      signatures on a disputed receipt are still <strong>valid</strong> — a dispute is not a
-      broken signature, it is two intact signatures telling two different stories.
-    </p>
-    <div class="figure">
-      <svg width="640" height="210" viewBox="0 0 640 210" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <marker id="arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#686d72"/></marker>
-        </defs>
-        <!-- split point -->
-        <circle cx="320" cy="34" r="5" fill="#1b1d1f"/>
-        <text x="320" y="20" text-anchor="middle" font-family="Menlo, monospace" font-size="10" fill="#686d72">compare observed fields</text>
-        <!-- reconciled branch -->
-        <path d="M 320 39 C 320 66, 175 60, 160 88" stroke="#0d6b4f" stroke-width="1.3" fill="none" marker-end="url(#arr2)"/>
-        <rect x="60" y="92" width="200" height="76" rx="10" fill="#ecf4ef" stroke="#0d6b4f"/>
-        <text x="160" y="118" text-anchor="middle" font-family="Menlo, monospace" font-size="11.5" fill="#0d6b4f" font-weight="700">SAME STORY</text>
-        <text x="160" y="136" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#0d6b4f">reconciled — counts toward trust</text>
-        <text x="160" y="152" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#0d6b4f">merchant score holds at 100</text>
-        <!-- disputed branch -->
-        <path d="M 320 39 C 320 66, 465 60, 480 88" stroke="#b3261e" stroke-width="1.3" fill="none" marker-end="url(#arr2)"/>
-        <rect x="380" y="92" width="200" height="76" rx="10" fill="#faeceb" stroke="#b3261e"/>
-        <text x="480" y="112" text-anchor="middle" font-family="Menlo, monospace" font-size="11.5" fill="#b3261e" font-weight="700">DIFFERENT STORIES</text>
-        <text x="480" y="130" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#b3261e">disputed — public, permanent, flagged</text>
-        <text x="480" y="146" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#b3261e">both signatures still valid</text>
-        <text x="320" y="196" text-anchor="middle" font-family="Menlo, monospace" font-size="10" fill="#686d72">e.g. agent observed delivered_qty 0 · merchant signed delivered_qty 1</text>
-      </svg>
-      <p class="figure-cap">Fig. 2 — Reconciliation is a comparison of independent assertions, not a check of signatures. Disputes expose the exact field that differs.</p>
-    </div>
-  </section>
-
-  <section data-reveal="5" class="chapter container">
-    <h2><span class="chapter-num">04</span>Undo windows and the point of no return</h2>
-    <p>
-      Every order is created in one of two reversibility classes, and the class is signed into
-      the receipt itself. A <strong>compensable</strong> order keeps a 10-minute undo window.
-      Rolling it back does not delete anything — the ledger only grows — instead a
-      <strong>compensation receipt</strong> is appended, itself double-signed and bound to the
-      original. The original receipt is marked <code>rolled_back</code> and stays visible forever.
-    </p>
-    <p>
-      An <strong>instant</strong> order has no undo window at all: it settles immediately and can
-      never be compensated. That is exactly why the agent <strong>refuses to sign it until a human
-      explicitly confirms</strong> — the API returns a refusal with the exact order preview, and
-      only proceeds when the request carries <code>confirm: true</code>. Irreversible actions
-      require a human in the loop. That gate is part of the protocol, not a UI decoration.
-    </p>
-    <div class="figure">
-      <svg width="640" height="190" viewBox="0 0 640 190" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <marker id="arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#686d72"/></marker>
-        </defs>
-        <!-- lane 1 -->
-        <text x="40" y="40" font-family="Menlo, monospace" font-size="11" fill="#0d6b4f" font-weight="700">COMPENSABLE</text>
-        <line x1="40" y1="60" x2="440" y2="60" stroke="#0d6b4f" stroke-width="1.3" marker-end="url(#arr3)"/>
-        <text x="452" y="64" font-family="Menlo, monospace" font-size="10" fill="#0d6b4f">reconciled</text>
-        <rect x="40" y="46" width="180" height="28" rx="14" fill="#ecf4ef" stroke="#0d6b4f" stroke-dasharray="4 3"/>
-        <text x="130" y="64" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#0d6b4f">10-minute undo window</text>
-        <path d="M 220 74 C 220 96, 150 96, 130 112" stroke="#0d6b4f" stroke-width="1.1" fill="none" marker-end="url(#arr3)"/>
-        <text x="40" y="126" font-family="Menlo, monospace" font-size="10" fill="#686d72">roll back → a second double-signed compensation receipt, bound to the original</text>
-        <!-- lane 2 -->
-        <text x="40" y="158" font-family="Menlo, monospace" font-size="11" fill="#8a6410" font-weight="700">INSTANT</text>
-        <line x1="115" y1="154" x2="440" y2="154" stroke="#8a6410" stroke-width="1.3" marker-end="url(#arr3)"/>
-        <text x="452" y="158" font-family="Menlo, monospace" font-size="10" fill="#8a6410">permanent</text>
-        <rect x="115" y="140" width="140" height="28" rx="14" fill="#faf3e0" stroke="#8a6410"/>
-        <text x="185" y="158" text-anchor="middle" font-family="Menlo, monospace" font-size="9.5" fill="#8a6410">human confirm gate</text>
-        <text x="470" y="184" font-family="Menlo, monospace" font-size="10" fill="#686d72">no undo exists — that is why the agent pauses</text>
-      </svg>
-      <p class="figure-cap">Fig. 3 — Reversibility is signed into the receipt. The undo window issues new receipts; the instant lane requires explicit human confirmation before the agent signs.</p>
-    </div>
-  </section>
-
-  <section data-reveal="6" class="chapter container">
-    <h2><span class="chapter-num">05</span>Trust scores — computed, not claimed</h2>
-    <p>
-      A merchant's trust score is derived from its receipts, and only reconciled receipts count
-      in its favor. Disputed receipts drag the score down and flip a public flag. Rolled-back
-      orders count against nobody — the system worked as designed. Nothing here is a rating
-      someone typed in; it is arithmetic over signed evidence.
-    </p>
-    <div class="formula">
-      score = 100 × <b>reconciled</b> ÷ (reconciled + disputed) &nbsp;·&nbsp; any dispute ⇒ <b>publicly flagged</b>
-    </div>
-  </section>
-
-  <section data-reveal="6" class="chapter container">
-    <h2><span class="chapter-num">06</span>Proof without trust</h2>
-    <p>
-      Every signing key is published on the <a href="ledger.html">ledger page</a> and via the
-      API. Given a receipt and the public keys, <strong>anyone</strong> — a person, another
-      agent, an auditor — can re-verify both signatures offline, forever. The server is not
-      trusted for this step; it is just one more copy of public data.
-    </p>
-    <p>
-      The <a href="verify.html">verify page</a> does exactly this in your browser using
-      WebCrypto — and includes a tamper test: change one number in a claim and watch the
-      signature fail. It is the fastest way to understand what the signatures actually buy you.
-    </p>
-    <p>
-      <strong>What this cannot do:</strong> matching signatures prove consistency, not truth. If
-      the agent and the merchant lied in exactly the same way, the receipts would reconcile.
-      That is why the agent's half covers buyer-verifiable outcomes — what physically arrived,
-      what the wallet actually did — which the merchant cannot forge.
-    </p>
-  </section>
-
-  <section data-reveal="6" class="chapter container">
-    <h2><span class="chapter-num">07</span>Anatomy of a receipt — click any field</h2>
-    <p>A real receipt, field by field. Click a row to see what it means and who it protects.</p>
-    <div class="anatomy-grid">
-      <table class="anat-table" id="anat-table"></table>
-      <div class="anat-explain">
-        <h3 id="anat-title">Select a field</h3>
-        <p id="anat-text">Each row is one field of the receipt JSON returned by the API. Click it to see what it means, who asserts it, and what it protects.</p>
-      </div>
-    </div>
-  </section>
+  </div>
 
 </main>
 
 <footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
-      <div>
-        <h4>Pacioli</h4>
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Pacioli home">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+            <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+          </svg>
+          <span class="brand-name">Pacioli</span>
+        </a>
         <p>Double-entry receipts for software agents. Named after Luca Pacioli, who codified double-entry bookkeeping in 1494.</p>
+        <div class="footer-status" id="footer-status"><span class="live-dot"></span> live ledger</div>
       </div>
       <div>
         <h4>Explore</h4>
         <ul>
           <li><a href="index.html">Home</a></li>
           <li><a href="demo.html">Guided demo</a></li>
+          <li><a href="agent.html">Agent run</a></li>
           <li><a href="ledger.html">Live ledger</a></li>
           <li><a href="verify.html">Verify a receipt</a></li>
           <li><a href="api.html">API</a></li>
@@ -250,19 +289,20 @@
       <div>
         <h4>Reference</h4>
         <ul>
-          <li><a href="https://github.com/onchaindc/pacioli">GitHub — onchaindc/pacioli</a></li>
-          <li><a href="https://pacioli-rosy.vercel.app/api/state">GET /api/state</a></li>
-          <li>MIT license</li>
-          <li>Built for the Open Agentic Web Challenge</li>
+          <li><a href="https://github.com/onchaindc/pacioli">GitHub repository</a></li>
+          <li><a href="/api/state">GET /api/state</a></li>
+          <li><a href="/.well-known/pacioli.json">Agent manifest</a></li>
+          <li>MIT licensed</li>
         </ul>
       </div>
     </div>
     <div class="footer-base">
-      <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
-      <span class="mono dim tiny" id="ledger-meta"></span>
-      <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
+      <span>© 2026 Pacioli — two signatures, one story.</span>
+      <span class="mono" id="ledger-meta"></span>
+      <span>ECDSA P-256 · canonical JSON · WebCrypto</span>
     </div>
   </div>
+  <div class="footer-wordmark" aria-hidden="true">PAC IOLI</div>
 </footer>
 
 <div id="toast" hidden></div>

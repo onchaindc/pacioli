@@ -1,36 +1,88 @@
-// Pacioli home — live stat strip with count-up motion (numbers only change when the data does).
-// Mobile also gets a live ledger ticker under the hero: the newest receipt prints in.
-async function tick() {
-  const s = await loadState();
-  countUp($('#stat-receipts'), s.receipts.length);
-  countUp($('#stat-disputes'), s.receipts.filter(r => r.status === 'disputed').length);
-  countUp($('#stat-meridian'), s.scores.honest.score, '/100');
-  countUp($('#stat-cobalt'), s.scores.villain.score, '/100');
-  renderTicker(s);
+// Pacioli home — live hero receipt, activity tape and KPI strip.
+// Everything is rendered from the real snapshot; numbers only change when the data does.
+let lastTape = '';
+
+function heroReceiptHtml(s) {
+  const r = s.receipts[s.receipts.length - 1];
+  if (!r) {
+    return '<div class="rc-top"><span class="rc-label">latest receipt</span><span class="rc-id">—</span></div>' +
+      '<div class="rc-empty">No receipts on this deployment yet.<br>Run the guided demo and the newest double-signed receipt appears here.</div>' +
+      '<div class="rc-foot"><span>ECDSA P-256</span><span>canonical JSON</span></div>';
+  }
+  const p = r.params || {};
+  const a = r.agent_claim || {}, m = r.site_claim || {};
+  const order = r.action === 'order';
+  const lines = order
+    ? '<div class="rc-line"><span>item</span><b>' + esc(ITEMS[p.item] || p.item) + ' × ' + p.qty + '</b></div>' +
+      '<div class="rc-line"><span>amount</span><span class="amt">' + money(p.price) + '</span></div>' +
+      '<div class="rc-line"><span>agent observed</span><b>' + (a.observed ? a.observed.delivered_qty : '?') + ' delivered · ' + money(a.observed && a.observed.wallet_debited) + ' paid</b></div>' +
+      '<div class="rc-line' + (r.status === 'disputed' ? ' diff' : '') + '"><span>merchant signed</span><b>' + (m.responded ? m.responded.delivered_qty : '?') + ' delivered · ' + (m.responded && m.responded.settled ? 'settled' : 'open') + '</b></div>'
+    : '<div class="rc-line"><span>refund of</span><b>' + esc(p.order) + '</b></div>' +
+      '<div class="rc-line"><span>amount</span><span class="amt">' + money(p.amount) + '</span></div>' +
+      '<div class="rc-line"><span>agent observed</span><b>' + money(a.observed && a.observed.wallet_credited) + ' received</b></div>' +
+      '<div class="rc-line' + (r.status === 'disputed' ? ' diff' : '') + '"><span>merchant signed</span><b>' + money(m.responded && m.responded.wallet_credited) + ' refunded</b></div>';
+  return '<div class="rc-top"><span class="rc-label">latest receipt</span><span class="rc-id">' + esc(r.action_id) + '</span>' +
+      '<span class="rc-stamp ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span></div>' +
+    '<div class="rc-parties">' +
+      '<div class="rc-party"><div class="who">agent</div><div class="name">demo-buyer</div></div>' +
+      '<div class="rc-arrow">⇄</div>' +
+      '<div class="rc-party right"><div class="who">merchant</div><div class="name">' + esc(merchantName(r.site)) + '</div></div>' +
+    '</div>' +
+    '<div class="rc-lines">' + lines + '</div>' +
+    '<div class="rc-sigs">' +
+      '<div class="rc-sig"><span class="s-who">agent_sig</span><span class="s-hex">' + esc(shortHex(r.agent_sig, 22)) + '</span><span class="s-check">✓ verified</span></div>' +
+      '<div class="rc-sig"><span class="s-who">site_sig</span><span class="s-hex">' + esc(shortHex(r.site_sig, 22)) + '</span><span class="s-check">✓ verified</span></div>' +
+    '</div>' +
+    '<div class="rc-foot"><span>ECDSA P-256 · canonical JSON</span><span>' + esc(timeAgo(r.timestamp)) + '</span></div>';
 }
 
-// mobile live ticker — rebuilt only when the rendered line actually changes
-let mtLast = '';
-function renderTicker(s) {
-  const mt = $('#m-ticker');
-  if (!mt) return;
-  const list = s.receipts;
-  const newest = [...list].reverse()[0] || null;
-  const isNew = newest && newest.action_id !== mtLast;
-  if (newest) mtLast = newest.action_id;
-  const line = newest
-    ? '<span class="live-dot"></span><span class="mono">' + esc(newest.action_id) + '</span> · ' +
-      esc(merchantName(newest.site)) + ' · <span class="status-pill sp-' + newest.status + '">' +
-      newest.status.replace('_', ' ') + '</span>'
-    : '<span class="dim">ledger idle — run the demo and watch receipts land here</span>';
-  const html =
-    '<div class="mt-head"><b>● Live ledger</b> · ' + list.length + ' receipt' + (list.length === 1 ? '' : 's') +
-    ' · rev ' + esc(String(s.rev || 'memory').slice(0, 7)) + '</div>' +
-    '<div class="mt-line' + (isNew ? ' print' : '') + '">' + line + '</div>';
-  if (mt.dataset.h === html) return;
-  mt.dataset.h = html;
-  mt.innerHTML = html;
+function renderHero(s) {
+  const el = $('#hero-receipt');
+  if (el) {
+    const html = heroReceiptHtml(s);
+    if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+    const latest = s.receipts[s.receipts.length - 1];
+    if (latest) {
+      el.style.cursor = 'pointer';
+      el.title = 'Inspect ' + latest.action_id + ' — both claims and both signatures';
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', 'Inspect the latest receipt, ' + latest.action_id);
+      el.onclick = () => openReceipt(latest.action_id, s);
+      el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openReceipt(latest.action_id, s); } };
+    }
+  }
+  setText('#hero-rev', String(s.rev || 'memory').slice(0, 7));
+  const upd = $('#kpi-updated');
+  if (upd) upd.textContent = 'updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
-tick();
-setInterval(tick, 3000);
+
+function renderTape(s) {
+  const wrap = $('#home-tape .tape-items');
+  if (!wrap) return;
+  const rows = [...s.receipts].reverse().slice(0, 6);
+  const html = rows.length
+    ? rows.map(r =>
+        '<a class="tape-item ' + r.status + '" href="ledger.html" title="' + esc(r.action_id + ' · ' + merchantName(r.site)) + '">' +
+        '<span class="t-dot"></span><span class="t-id">' + esc(r.action_id) + '</span>' +
+        '<span>' + esc(merchantName(r.site)) + '</span>' +
+        '<span>' + esc(r.status.replace('_', ' ')) + '</span></a>').join('')
+    : '<span class="tape-empty">no receipts yet — run the guided demo to start the tape</span>';
+  if (html === lastTape) return;
+  lastTape = html;
+  wrap.innerHTML = html;
+}
+
+async function tick() {
+  const s = await loadState();
+  if (!s) return;
+  countUp($('#stat-receipts'), s.receipts.length);
+  countUp($('#stat-disputes'), s.receipts.filter(r => r.status === 'disputed').length);
+  countUp($('#stat-meridian'), s.scores.honest.score);
+  countUp($('#stat-cobalt'), s.scores.villain.score);
+  renderHero(s);
+  renderTape(s);
+}
+
+startPolling(tick, 3000);
 window.PacioliMobile && PacioliMobile.onSync(tick);

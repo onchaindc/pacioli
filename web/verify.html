@@ -3,25 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07090b">
 <meta name="description" content="Verify any Pacioli receipt in your browser with WebCrypto against published public keys — then break one on purpose with the tamper test.">
 <title>Verify — Pacioli</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6b4f'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <header class="site-header">
   <div class="container header-row">
-    <a class="brand" href="index.html">Pacioli</a>
-    <nav class="site-nav">
-      <a href="how.html">How it works</a>
+    <a class="brand" href="index.html" aria-label="Pacioli home">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+        <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+      </svg>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="how.html">Protocol</a>
       <a href="demo.html">Demo</a>
-      <a href="agent.html">Agent run</a>
+      <a href="agent.html">Agent</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
     </nav>
-    <a class="header-cta" href="demo.html">Run the demo</a>
+    <div class="header-actions">
+      <button class="kbd-btn" id="palette-open" aria-label="Open command palette">⌘ K</button>
+      <a class="header-cta" href="demo.html">Run the demo</a>
+    </div>
   </div>
 </header>
 
@@ -29,69 +40,77 @@
 
 <main>
 
-  <section data-reveal="1" class="page-head container">
+  <section class="page-head container" data-reveal="1">
     <p class="kicker">Verify</p>
-    <h1>Don&rsquo;t trust this server. Verify.</h1>
+    <h1>Don’t trust this server. <em>Verify.</em></h1>
     <p class="lede">
-      Every receipt can be re-verified offline against the published public keys. This page does
-      it <strong>in your browser</strong> with WebCrypto — the same primitive behind HTTPS — over the
-      canonical JSON rebuilt right here. No library, no API call beyond fetching the public data.
-      Then run the tamper test and watch a forged receipt fail.
+      Every receipt can be re-checked offline against the published public keys. This page does
+      it <strong>in your browser</strong> with WebCrypto — the same primitive behind HTTPS — over
+      canonical JSON rebuilt right here. No library, no server-side verification, no trust.
     </p>
   </section>
 
-  <section data-reveal="2" class="container" style="padding-top: 20px;">
+  <section class="container" data-reveal="2" style="padding-top: 20px;">
 
     <div class="panel">
-      <div class="order-form">
-        <label>Receipt
+      <div class="verify-top">
+        <label class="field"><span>Receipt</span>
           <select id="receipt-select"></select>
         </label>
-        <div class="order-buttons">
+        <div class="verify-actions">
           <button class="btn btn-primary" id="verify-btn">Verify both signatures</button>
+          <button class="btn btn-outline" id="verify-all-btn">Verify every receipt</button>
           <button class="btn btn-outline-danger" id="tamper-btn">Run the tamper test</button>
         </div>
       </div>
-      <p class="note" id="pick-note" style="margin-top: 10px;">The verifier rebuilds the canonical form of each claim in this tab, then checks the 64-byte signature against the published key with <span class="mono">crypto.subtle.verify</span>.</p>
+      <p class="note" id="pick-note">The verifier rebuilds the canonical form of each claim in this tab, then checks the 64-byte signature with <span class="mono">crypto.subtle.verify</span>.</p>
     </div>
 
     <div class="verify-grid">
       <div class="claim-box">
-        <h3>agent_claim — what the agent signed</h3>
+        <h3><span class="dot"></span>agent_claim — what the agent signed</h3>
         <pre id="agent-claim" class="mono"></pre>
       </div>
       <div class="claim-box">
-        <h3>site_claim — what the merchant signed</h3>
+        <h3><span class="dot" style="background:var(--blue)"></span>site_claim — what the merchant signed</h3>
         <pre id="site-claim" class="mono"></pre>
       </div>
     </div>
 
     <ul class="result-list">
-      <li id="res-agent">Agent signature (ECDSA P-256, canonical JSON)<span class="badge badge-idle" id="badge-agent">idle</span></li>
-      <li id="res-site">Merchant signature (ECDSA P-256, canonical JSON)<span class="badge badge-idle" id="badge-site">idle</span></li>
-      <li id="res-tamper" hidden>Tampered claim (one field altered)<span class="badge badge-idle" id="badge-tamper">idle</span></li>
+      <li id="res-agent"><span>Agent signature</span><span class="badge badge-idle" id="badge-agent">idle</span></li>
+      <li id="res-site"><span>Merchant signature</span><span class="badge badge-idle" id="badge-site">idle</span></li>
+      <li id="res-tamper" hidden><span>Tampered claim (one field altered)</span><span class="badge badge-idle" id="badge-tamper">idle</span></li>
     </ul>
 
     <div class="tamper-note" id="tamper-explain" hidden>
       <b>That is the whole point.</b> The tamper test changed exactly one number in the agent's claim
-      (<span class="mono" id="tamper-field"></span>) — and the agent's signature no longer verifies, while the
-      merchant's still does. This is why a dishonest merchant cannot fabricate the agent's half of the story:
-      it would need the agent's private key. A dispute on this ledger is therefore two <em>valid</em>
-      signatures telling two different stories — not a broken signature.
+      (<span class="mono" id="tamper-field"></span>) — and the agent's signature no longer verifies,
+      while the merchant's still does. A dishonest merchant cannot fabricate the agent's half of the
+      story: it would need the agent's private key. A dispute on this ledger is therefore two
+      <em>valid</em> signatures telling two different stories — not a broken signature.
     </div>
 
-    <p class="section-title" style="margin-top: 36px;">Published public keys — the trust anchors</p>
-    <div class="table-scroll">
+    <p class="note" id="verify-all-note"></p>
+
+    <div class="list-head" style="margin-top: 40px">
+      <h2>Published public keys</h2>
+      <span class="meta">the trust anchors</span>
+    </div>
+    <div class="table-wrap table-scroll">
       <table>
         <thead>
-          <tr><th>Identity</th><th>Role</th><th>Algorithm</th><th>Fingerprint</th><th>Public key</th></tr>
+          <tr><th>Identity</th><th>Role</th><th>Fingerprint</th><th>Public key</th></tr>
         </thead>
         <tbody id="keys-body"></tbody>
       </table>
     </div>
 
-    <pre class="code"><span class="c"># prefer the terminal? the same verification, zero dependencies (Node 18+):</span>
-# github.com/onchaindc/pacioli — README, "Verify a receipt offline"</pre>
+    <div class="code">
+      <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">terminal · zero dependencies · Node 18+</span></div>
+      <pre><span class="c"># prefer the terminal? the same verification, no libraries:</span>
+node verify.mjs   <span class="c"># full script in the README</span></pre>
+    </div>
     <p class="note" id="empty-note" hidden>The ledger is empty — <a href="demo.html">run the guided demo</a> first; every step leaves receipts to verify.</p>
   </section>
 
@@ -100,9 +119,17 @@
 <footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
-      <div>
-        <h4>Pacioli</h4>
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Pacioli home">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+            <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+          </svg>
+          <span class="brand-name">Pacioli</span>
+        </a>
         <p>Double-entry receipts for software agents. Named after Luca Pacioli, who codified double-entry bookkeeping in 1494.</p>
+        <div class="footer-status" id="footer-status"><span class="live-dot"></span> live ledger</div>
       </div>
       <div>
         <h4>Explore</h4>
@@ -118,19 +145,20 @@
       <div>
         <h4>Reference</h4>
         <ul>
-          <li><a href="https://github.com/onchaindc/pacioli">GitHub — onchaindc/pacioli</a></li>
-          <li><a href="https://pacioli-rosy.vercel.app/api/state">GET /api/state</a></li>
-          <li>MIT license</li>
-          <li>Built for the Open Agentic Web Challenge</li>
+          <li><a href="https://github.com/onchaindc/pacioli">GitHub repository</a></li>
+          <li><a href="/api/state">GET /api/state</a></li>
+          <li><a href="/.well-known/pacioli.json">Agent manifest</a></li>
+          <li>MIT licensed</li>
         </ul>
       </div>
     </div>
     <div class="footer-base">
-      <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
-      <span class="mono dim tiny" id="ledger-meta"></span>
-      <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
+      <span>© 2026 Pacioli — two signatures, one story.</span>
+      <span class="mono" id="ledger-meta"></span>
+      <span>ECDSA P-256 · canonical JSON · WebCrypto</span>
     </div>
   </div>
+  <div class="footer-wordmark" aria-hidden="true">PAC IOLI</div>
 </footer>
 
 <div id="toast" hidden></div>

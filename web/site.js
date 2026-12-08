@@ -1,14 +1,13 @@
-// Pacioli site — shared code used by every page.
+// Pacioli site — shared runtime used by every page.
 // All protocol logic lives in /api; these helpers fetch, render and explain.
 // Rendering is KEYED and CHANGE-ONLY: rows, scores and banners update in place,
-// so the 2.5s poll never flickers, never steals hover states, never kills a
-// click that is in flight.
+// so the poll never flickers, never steals hover states, never kills a click.
 const $ = (s) => document.querySelector(s);
 const esc = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const MERCHANTS = {
-  honest:  { name: 'Meridian Supply' },
-  villain: { name: 'Cobalt Digital' },
+  honest:  { name: 'Meridian Supply', initials: 'MS' },
+  villain: { name: 'Cobalt Digital', initials: 'CD' },
 };
 const ITEMS = { 'usb-c-cable': 'USB-C cable', 'monitor-stand': 'Monitor stand', 'webcam': 'Webcam' };
 const FIELD_LABELS = {
@@ -24,29 +23,82 @@ const FIELD_LABELS = {
 };
 
 const merchantName = (short) => (MERCHANTS[short] || {}).name || short;
+const merchantInitials = (short) => (MERCHANTS[short] || {}).initials || '??';
 const fieldLabel = (f) => FIELD_LABELS[f] || String(f).replace(/_/g, ' ');
 const setText = (sel, v) => { const el = typeof sel === 'string' ? $(sel) : sel; if (el && el.textContent !== String(v)) el.textContent = v; };
+const money = (n) => '$' + Number(n || 0).toLocaleString('en-US');
+const shortHex = (hex, n = 12) => String(hex || '').slice(0, n) + '…';
 
 async function api(route, body) {
   const opt = body !== undefined
     ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
-    : undefined;
-  const res = await fetch('/api/' + route, opt);
-  return res.json();
+    : { cache: 'no-store' };
+  try {
+    const res = await fetch('/api/' + route, opt);
+    const data = await res.json();
+    if (!res.ok && !data.error) data.error = 'request failed (' + res.status + ')';
+    return data;
+  } catch (e) {
+    return { error: 'network error — could not reach the ledger' };
+  }
 }
 
 function toast(msg, cls) {
-  const t = $('#toast');
-  if (!t) return;
+  let t = $('#toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.hidden = true; document.body.appendChild(t); }
   t.textContent = msg;
   t.className = cls || '';
   t.hidden = false;
   clearTimeout(t._h);
-  t._h = setTimeout(() => { t.hidden = true; }, 4000);
+  t._h = setTimeout(() => { t.hidden = true; }, 4200);
 }
 
-// ---------- in-browser signature verification (shared by verify + agent pages) ----------
-// Same canonical JSON rules as the server: sorted keys, integers only.
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) {}
+    ta.remove();
+    return ok;
+  }
+}
+
+function timeAgo(iso) {
+  const t = new Date(iso).getTime();
+  if (!Number.isFinite(t)) return '';
+  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
+  if (s < 45) return 'just now';
+  if (s < 3600) return Math.round(s / 60) + 'm ago';
+  if (s < 86400) return Math.round(s / 3600) + 'h ago';
+  return Math.round(s / 86400) + 'd ago';
+}
+
+// ---------- JSON with a little syntax colour ----------
+function jsonHtml(value) {
+  const src = JSON.stringify(value, null, 2);
+  if (src === undefined) return '';
+  const re = /("(?:\\u[a-fA-F0-9]{4}|\\[^u]|[^\\"])*"\s*:?|\b(?:true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(last, m.index));
+    const tok = m[0];
+    let cls = 'j-num';
+    if (tok[0] === '"') cls = /:$/.test(tok) ? 'j-key' : 'j-str';
+    else if (tok === 'true' || tok === 'false') cls = 'j-bool';
+    else if (tok === 'null') cls = 'j-null';
+    out += '<span class="' + cls + '">' + esc(tok) + '</span>';
+    last = m.index + tok.length;
+  }
+  return out + esc(src.slice(last));
+}
+
+// ---------- in-browser signature verification ----------
+// Same canonical JSON rules as the server: recursively sorted keys, integers only.
 const canon = (v) => {
   if (v === null || typeof v === 'boolean') return JSON.stringify(v);
   if (typeof v === 'number') {
@@ -65,12 +117,19 @@ const canon = (v) => {
   throw new TypeError('canonical JSON: unsupported type');
 };
 const hexToBytes = (hex) => new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16)));
+const byteCache = new Map();
+async function importKey(spkiHex) {
+  if (byteCache.has(spkiHex)) return byteCache.get(spkiHex);
+  const key = await crypto.subtle.importKey(
+    'spki', hexToBytes(spkiHex),
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']
+  );
+  byteCache.set(spkiHex, key);
+  return key;
+}
 async function verifySig(spkiHex, claim, sigHex) {
   try {
-    const key = await crypto.subtle.importKey(
-      'spki', hexToBytes(spkiHex),
-      { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']
-    );
+    const key = await importKey(spkiHex);
     const data = new TextEncoder().encode(canon(claim));
     return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, hexToBytes(sigHex), data);
   } catch (e) {
@@ -79,12 +138,10 @@ async function verifySig(spkiHex, claim, sigHex) {
 }
 
 // ---------- state fetching + site-wide chrome ----------
-// Fetch a fresh snapshot and render the public dispute banner (present on every page:
-// a dispute is public evidence, so it follows you around the site until resolved).
-// The banner and the ledger-rev chip only touch the DOM when their value changes.
 async function loadState() {
   const s = await api('state');
-  window.__pstate = s; // stash for pull-to-sync's "ledger synced · rev …" feedback
+  if (s.error) { console.warn('pacioli:', s.error); return null; }
+  window.__pstate = s;
   renderBanner(s);
   renderLedgerMeta(s);
   return s;
@@ -102,174 +159,436 @@ function renderBanner(state) {
   b.classList.remove('banner-in'); void b.offsetWidth; b.classList.add('banner-in');
   const f = (d.dispute && d.dispute[0]) || {};
   b.innerHTML =
-    '<div class="container"><b>Public dispute on ' + esc(d.action_id) + '</b> — ' +
-    esc(merchantName(d.site)) + ' reported ' + esc(fieldLabel(f.field || 'the outcome')) + ' as ' +
-    '<b class="mono">' + esc(JSON.stringify(f.site === undefined ? '—' : f.site)) + '</b>, ' +
-    'while the agent observed <b class="mono">' + esc(JSON.stringify(f.agent === undefined ? '—' : f.agent)) + '</b>. ' +
-    'Both signatures are valid; the two stories disagree. See the <a href="ledger.html">ledger</a>.</div>';
+    '<div class="container"><b>Public dispute · ' + esc(d.action_id) + '</b>' +
+    '<span>— ' + esc(merchantName(d.site)) + ' signed ' + esc(fieldLabel(f.field || 'the outcome')) +
+    ' as <span class="mono">' + esc(JSON.stringify(f.site === undefined ? '—' : f.site)) + '</span>, ' +
+    'the agent observed <span class="mono">' + esc(JSON.stringify(f.agent === undefined ? '—' : f.agent)) + '</span>. ' +
+    'Both signatures are valid; the stories are not. <a href="ledger.html">Inspect the evidence</a>.</span></div>';
 }
 
 function renderLedgerMeta(state) {
   const el = $('#ledger-meta');
   if (!el) return;
-  const txt = state.durable
+  el.textContent = state.durable
     ? 'persistent ledger · rev ' + (state.rev || '…') + ' · keys stable'
     : 'in-memory demo state';
-  setText(el, txt);
+  const status = $('#footer-status');
+  if (status) {
+    const html = '<span class="live-dot"></span> ' + (state.durable ? 'durable ledger' : 'ephemeral ledger') +
+      ' · rev ' + esc(String(state.rev || 'memory').slice(0, 7));
+    if (status.dataset.v !== html) { status.dataset.v = html; status.innerHTML = html; }
+  }
 }
 
-// ---------- receipt table: keyed rows, updated in place ----------
-function sigChip(ok) {
-  return '<span class="sig ' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'signature valid' : 'SIGNATURE INVALID') + '</span>';
+// ---------- receipt rendering ----------
+function statusPill(r) {
+  const revLabel = r.action !== 'order' ? 'final' : (r.reversibility === 'irreversible' ? 'instant' : 'reversible');
+  return '<span class="status ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span>' +
+    '<span class="rev-pill' + (revLabel === 'instant' ? ' instant' : '') + '">' + revLabel + '</span>';
 }
 
-function receiptRowHtml(r, withActions) {
+function claimBits(r) {
   const a = r.agent_claim || {}, s = r.site_claim || {};
-  let agentTxt = '', siteTxt = '';
   if (r.action === 'order') {
-    agentTxt = 'delivered ' + (a.observed ? a.observed.delivered_qty : '?') + ' of ' + a.params.qty +
-      ', paid $' + (a.observed ? a.observed.wallet_debited : '?');
-    siteTxt = 'delivered ' + (s.responded ? s.responded.delivered_qty : '?') +
-      ', settled ' + (s.responded ? (s.responded.settled ? 'yes' : 'no') : '?');
-  } else if (r.action === 'refund') {
-    agentTxt = 'refund received: $' + (a.observed ? a.observed.wallet_credited : '?');
-    siteTxt = 'refund issued: $' + (s.responded ? s.responded.wallet_credited : '?');
+    return {
+      agent: 'delivered ' + (a.observed ? a.observed.delivered_qty : '?') + '/' + a.params.qty + ' · paid ' + money(a.observed && a.observed.wallet_debited),
+      site: 'delivered ' + (s.responded ? s.responded.delivered_qty : '?') + '/' + s.params.qty + ' · ' + (s.responded && s.responded.settled ? 'settled' : 'not settled'),
+    };
   }
-  const paramsTxt = r.action === 'order'
-    ? esc(ITEMS[r.params.item] || r.params.item) + ' × ' + r.params.qty + ' — $' + r.params.price
-    : 'refund of ' + esc(r.params.order) + ' — $' + r.params.amount;
-  const rev = '<span class="rev-pill' + (r.reversibility === 'irreversible' ? ' instant' : '') + '">' +
-    (r.reversibility === 'irreversible' ? 'instant' : 'reversible') + '</span>';
-  const status = rev + '<span class="status-pill sp-' + r.status + '">' + r.status.replace('_', ' ') + '</span>';
-  let detail = '';
-  if (r.status === 'disputed' && r.dispute) {
-    detail = '<div class="dispute-detail">' + esc(
-      r.dispute.map(d => fieldLabel(d.field) + ': agent ' + JSON.stringify(d.agent) + ' · site ' + JSON.stringify(d.site)).join('  |  ')
-    ) + '</div>';
+  if (r.action === 'refund') {
+    return {
+      agent: 'received ' + money(a.observed && a.observed.wallet_credited),
+      site: 'refunded ' + money(s.responded && s.responded.wallet_credited),
+    };
   }
-  if (r.compensation) {
-    detail += '<div class="comp-note">rolled back — compensation receipt double-signed</div>';
-  }
-  let btns = '';
+  return { agent: 'credited ' + money(a.observed && a.observed.wallet_credited), site: 'credited ' + money(s.responded && s.responded.wallet_credited) };
+}
+
+function itemText(r) {
+  if (r.action === 'order') return esc(ITEMS[r.params.item] || r.params.item) + ' × ' + r.params.qty;
+  return 'refund of ' + esc(r.params.order);
+}
+function amountText(r) { return money(r.action === 'order' ? r.params.price : r.params.amount); }
+
+const hasCompensationFor = (state, id) =>
+  state.receipts.some(x => (x.action === 'refund' || x.action === 'cancel') && x.params && x.params.order === id);
+
+function receiptRowHtml(r, state, withActions) {
+  const bits = claimBits(r);
+  const diff = r.status === 'disputed' && r.dispute && r.dispute[0]
+    ? '<span class="bad">' + esc(fieldLabel(r.dispute[0].field)) + ': agent ' + esc(JSON.stringify(r.dispute[0].agent)) + ' / site ' + esc(JSON.stringify(r.dispute[0].site)) + '</span>'
+    : '';
+  let actions = '';
   if (withActions && r.action === 'order' && r.status === 'reconciled') {
-    if (r.reversibility === 'compensable') {
-      btns += '<button class="btn btn-outline btn-sm" data-act="cancel" data-id="' + r.action_id + '">Roll back</button>';
+    if (r.reversibility === 'compensable' && !hasCompensationFor(state, r.action_id)) {
+      actions += '<button class="btn btn-outline btn-sm" data-act="cancel" data-id="' + esc(r.action_id) + '">Roll back</button>';
     }
-    btns += '<button class="btn btn-outline btn-sm" data-act="refund" data-id="' + r.action_id + '">Request refund</button>';
+    if (!hasCompensationFor(state, r.action_id)) {
+      actions += '<button class="btn btn-outline btn-sm" data-act="refund" data-id="' + esc(r.action_id) + '">Refund</button>';
+    }
   }
   return (
-    '<td class="mono">' + esc(r.action_id) + '<br><span class="dim small">' + esc(r.action) + '</span></td>' +
-    '<td>' + esc(merchantName(r.site)) + '</td>' +
-    '<td class="small">' + paramsTxt + '</td>' +
-    '<td class="small">' + esc(agentTxt) + '<br>' + sigChip(r.agent_sig_ok) + '</td>' +
-    '<td class="small">' + esc(siteTxt) + '<br>' + sigChip(r.site_sig_ok) + '</td>' +
-    '<td>' + status + detail + '</td>' +
-    (withActions ? '<td class="actions-cell">' + btns + '</td>' : '')
+    '<div class="rrow-id">' + esc(r.action_id) + '<small>' + esc(r.action) + '</small></div>' +
+    '<div class="rrow-party">' + esc(merchantName(r.site)) + '<small>' + (r.site === 'honest' ? 'baseline merchant' : 'simulated merchant') + '</small></div>' +
+    '<div class="rrow-item">' + itemText(r) + '<small>' + amountText(r) + ' · ' + timeAgo(r.timestamp) + '</small></div>' +
+    '<div class="rrow-claims"><span>agent · ' + esc(bits.agent) + '</span><span>site&nbsp; · ' + esc(bits.site) + '</span>' + diff + '</div>' +
+    '<div class="rrow-status">' + statusPill(r) + '</div>' +
+    (withActions ? '<div class="rrow-actions">' + actions + '</div>' : '<span class="rrow-open">›</span>')
   );
 }
 
-const wireRowActions = (tr) => {
-  tr.querySelectorAll('button').forEach(b => { b.onclick = () => rowAction(b.dataset.act, b.dataset.id); });
-};
+function renderReceiptsInto(sel, state, withActions) {
+  const list = typeof sel === 'string' ? $(sel) : sel;
+  if (!list) return;
+  const rows = [...state.receipts].reverse();
+  const empty = document.getElementById(list.id + '-empty');
+  if (empty) empty.hidden = rows.length > 0;
 
-function renderReceiptsInto(tbodySel, state, withActions) {
-  const tb = $(tbodySel);
-  if (!tb) return;
-  const list = [...state.receipts].reverse();
-  const empty = $(tbodySel === '#receipts-body' ? '#ledger-empty' : '#' + tb.id + '-empty');
-  if (empty) empty.hidden = list.length > 0;
   const alive = new Set();
   let cursor = null;
-  for (const r of list) {
+  for (const r of rows) {
     alive.add(r.action_id);
-    let tr = tb.querySelector('tr[data-rid="' + r.action_id + '"]');
-    const json = JSON.stringify(r);
-    if (!tr) {
-      tr = document.createElement('tr');
-      tr.dataset.rid = r.action_id;
-      tr.innerHTML = receiptRowHtml(r, withActions);
-      wireRowActions(tr);
-      if (cursor && cursor.parentNode === tb) cursor.after(tr); else tb.prepend(tr);
-      tr.classList.add('row-new');
-      setTimeout(() => tr.classList.remove('row-new'), 950);
-    } else if (tr.dataset.json !== json) {
-      tr.innerHTML = receiptRowHtml(r, withActions); // update in place — same DOM node
-      wireRowActions(tr);
+    let row = list.querySelector('[data-rid="' + r.action_id + '"]');
+    const json = JSON.stringify(r) + '|' + withActions + '|' + state.receipts.length;
+    if (!row) {
+      row = document.createElement('article');
+      row.dataset.rid = r.action_id;
+      row.className = 'rrow row-' + r.status;
+      row.setAttribute('role', 'button');
+      row.tabIndex = 0;
+      row.setAttribute('aria-label', 'Inspect receipt ' + r.action_id);
+      row.innerHTML = receiptRowHtml(r, state, withActions);
+      wireRow(row, r, state);
+      if (cursor && cursor.parentNode === list) cursor.after(row); else list.prepend(row);
+      row.classList.add('row-new');
+      setTimeout(() => row.classList.remove('row-new'), 950);
+    } else if (row.dataset.json !== json) {
+      row.className = 'rrow row-' + r.status;
+      row.innerHTML = receiptRowHtml(r, state, withActions);
+      wireRow(row, r, state);
     }
-    tr.dataset.json = json;
-    tr.className = 'row-' + r.status + (tr.classList.contains('row-new') ? ' row-new' : '');
-    cursor = tr;
+    row.dataset.json = json;
+    row.dataset.status = r.status;
+    row.dataset.site = r.site;
+    row.dataset.text = (r.action_id + ' ' + merchantName(r.site) + ' ' + (ITEMS[r.params.item] || '') + ' ' + r.action + ' ' + r.status).toLowerCase();
+    cursor = row;
   }
-  tb.querySelectorAll('tr[data-rid]').forEach(tr => { if (!alive.has(tr.dataset.rid)) tr.remove(); });
+  list.querySelectorAll('[data-rid]').forEach(row => { if (!alive.has(row.dataset.rid)) row.remove(); });
 }
 
-async function rowAction(act, id) {
+function wireRow(row, r, state) {
+  row.querySelectorAll('button[data-act]').forEach(b => {
+    b.onclick = (e) => { e.stopPropagation(); receiptAction(b.dataset.act, b.dataset.id); };
+  });
+  const open = () => openReceipt(r.action_id, state);
+  row.onclick = (e) => {
+    if (e.target.closest('button')) return;
+    open();
+  };
+  row.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+}
+
+async function receiptAction(act, id) {
   const out = await api(act, { action_id: id });
-  if (out.error) toast(out.error, 'err');
-  else if (act === 'cancel') toast(id + ' rolled back — compensation receipt double-signed', 'ok');
-  else toast('Refund requested — checking what actually landed in the wallet', 'ok');
+  if (out.error) { toast(out.error, 'err'); return out; }
+  toast(act === 'cancel'
+    ? id + ' rolled back — a compensation receipt was signed by both parties'
+    : 'Refund requested — checking what actually landed in the wallet', 'ok');
+  const s = await loadState();
+  if (s) {
+    renderBanner(s);
+    if ($('#drawer') && $('#drawer').classList.contains('open')) openReceipt(id, s);
+    document.dispatchEvent(new CustomEvent('pacioli:refresh'));
+  }
   return out;
 }
 
-// ---------- scores: text only ever changes when the value changes ----------
+function renderKeysInto(sel, state) {
+  const target = typeof sel === 'string' ? $(sel) : sel;
+  if (!target) return;
+  const json = JSON.stringify(Object.values(state.keys));
+  if (target.dataset.k === json) return;
+  target.dataset.k = json;
+  target.innerHTML = '';
+  for (const k of Object.values(state.keys)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><span class="mono" style="font-size:11.5px;color:var(--ink-2)">' + esc(k.id) + '</span></td>' +
+      '<td><span class="pill">' + esc(k.role) + '</span></td>' +
+      '<td class="mono" style="font-size:11px;color:var(--muted)">' + esc(k.fingerprint) + '</td>' +
+      '<td class="mono" style="font-size:10.5px;color:var(--faint)" title="' + esc(k.public_key) + '">…' + esc(k.public_key.slice(-30)) +
+        ' <button class="copy" data-copy="' + esc(k.public_key) + '">copy</button></td>';
+    target.appendChild(tr);
+  }
+}
+
+// ---------- scores / wallet (ledger + demo) ----------
 function renderScores(state, prevScores) {
-  setText('#wallet', '$' + state.wallet);
+  setText('#wallet', money(state.wallet));
   for (const k of ['honest', 'villain']) {
     const sc = state.scores[k];
     const el = $('#score-' + k);
     if (el && el.textContent !== String(sc.score)) {
       el.textContent = sc.score;
-      if (prevScores && prevScores[k] !== null && sc.score < prevScores[k]) {
+      if (prevScores && prevScores[k] !== null && prevScores[k] !== undefined && sc.score < prevScores[k]) {
         el.classList.remove('down'); void el.offsetWidth; el.classList.add('down');
       }
     }
     if (prevScores) prevScores[k] = sc.score;
     setText('#counts-' + k, sc.total === 0
-      ? 'No receipts yet'
+      ? 'No receipts yet — every score starts at 100'
       : sc.reconciled + ' reconciled · ' + sc.disputed + ' disputed · ' + sc.rolled_back + ' rolled back');
     const flag = $('#flag-' + k);
     if (flag) flag.hidden = !sc.flagged;
     const card = $('#card-' + k);
     if (card) card.classList.toggle('flagged', sc.flagged);
+    const bar = $('#trust-' + k);
+    if (bar) bar.style.width = Math.max(2, sc.score) + '%';
   }
 }
 
-function renderKeysInto(tbodySel, state) {
-  const tb = $(tbodySel);
-  if (!tb) return;
-  const json = JSON.stringify(Object.values(state.keys));
-  if (tb.dataset.k === json) return; // keys are stable — build once
-  tb.dataset.k = json;
-  tb.innerHTML = '';
-  for (const k of Object.values(state.keys)) {
-    const tr = document.createElement('tr');
-    tr.innerHTML =
-      '<td>' + esc(k.id) + '</td>' +
-      '<td>' + esc(k.role) + '</td>' +
-      '<td>' + esc(k.algorithm) + '</td>' +
-      '<td>' + esc(k.fingerprint) + '</td>' +
-      '<td class="dim">' + esc(k.public_key.slice(0, 24)) + '…</td>';
-    tb.appendChild(tr);
-  }
+// ---------- receipt detail drawer ----------
+let drawerState = null;
+function ensureDrawer() {
+  let overlay = $('#drawer-backdrop');
+  if (overlay) return overlay;
+  overlay = document.createElement('div');
+  overlay.id = 'drawer-backdrop';
+  overlay.className = 'drawer-backdrop';
+  overlay.hidden = true;
+  overlay.innerHTML =
+    '<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">' +
+    '<div class="drawer-head">' +
+    '<div><div class="dr-eyebrow">receipt evidence</div><div class="drawer-title" id="drawer-title">—</div><div class="drawer-sub" id="drawer-sub"></div></div>' +
+    '<button class="drawer-close" aria-label="Close receipt">✕</button>' +
+    '</div><div class="drawer-body" id="drawer-body"></div></aside>';
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeDrawer(); });
+  overlay.querySelector('.drawer-close').onclick = closeDrawer;
+  return overlay;
 }
 
-// ---------- motion helpers ----------
-function countUp(el, to, suffix) {
-  if (!el) return;
-  const target = Number(to) || 0;
-  const cur = parseInt(String(el.textContent).replace(/[^0-9-]/g, ''), 10) || 0;
-  if (cur === target) { if (suffix !== undefined && el.textContent !== String(target + suffix)) el.textContent = target + suffix; return; }
-  const t0 = performance.now(), dur = 650;
-  const tick = (t) => {
-    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
-    el.textContent = Math.round(cur + (target - cur) * e) + (suffix || '');
-    if (p < 1) requestAnimationFrame(tick);
+function closeDrawer() {
+  const overlay = $('#drawer-backdrop');
+  if (!overlay) return;
+  const drawer = $('#drawer');
+  drawer.classList.remove('open');
+  overlay.classList.remove('open');
+  document.body.style.overflow = '';
+  setTimeout(() => { overlay.hidden = true; }, 220);
+  try {
+    const u = new URL(location.href);
+    u.searchParams.delete('receipt');
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch (e) { /* history unavailable */ }
+  if (window.__drawerFocus && window.__drawerFocus.focus) window.__drawerFocus.focus();
+}
+
+async function openReceipt(id, state) {
+  state = state || window.__pstate || await loadState();
+  if (!state) { toast('Could not load the ledger', 'err'); return; }
+  const r = state.receipts.find(x => x.action_id === id);
+  if (!r) { toast('Receipt not found', 'err'); return; }
+  // evidence is meant to be shared: keep the URL pointing at the receipt being inspected
+  try {
+    const u = new URL(location.href);
+    u.searchParams.set('receipt', id);
+    history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch (e) { /* history unavailable */ }
+  const overlay = ensureDrawer();
+  const drawer = $('#drawer');
+  const wasOpen = drawer.classList.contains('open');
+  if (!wasOpen) {
+    window.__drawerFocus = document.activeElement;
+    overlay.hidden = false;
+    requestAnimationFrame(() => { overlay.classList.add('open'); drawer.classList.add('open'); });
+    document.body.style.overflow = 'hidden';
+    drawer.querySelector('.drawer-close').focus();
+  }
+
+  $('#drawer-title').textContent = r.action_id;
+  $('#drawer-sub').innerHTML =
+    '<span class="status ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span>' +
+    '<span>' + esc(merchantName(r.site)) + '</span><span>·</span><span>' + esc(timeAgo(r.timestamp)) + '</span>' +
+    '<span>·</span><span class="mono" style="font-size:10px;color:var(--faint)">' + esc(r.reversibility) + '</span>';
+
+  const bits = claimBits(r);
+  const keyAgent = state.keys.agent.public_key;
+  const keySite = state.keys[r.site].public_key;
+  const canCompensate = r.action === 'order' && r.status === 'reconciled' && !hasCompensationFor(state, r.action_id);
+  const actions =
+    (canCompensate && r.reversibility === 'compensable' ? '<button class="btn btn-outline btn-sm" data-dact="cancel">Roll back</button>' : '') +
+    (canCompensate ? '<button class="btn btn-outline btn-sm" data-dact="refund">Request refund</button>' : '') +
+    '<button class="btn btn-ghost btn-sm" data-dact="link">Copy link</button>' +
+    '<button class="btn btn-ghost btn-sm" data-dact="copy">Copy receipt JSON</button>';
+
+  $('#drawer-body').innerHTML =
+    '<div class="d-hero"><div><div class="d-amount">' + amountText(r) + '</div>' +
+      '<div class="d-desc">' + itemText(r) + ' · ' + esc(timeAgo(r.timestamp)) + '</div></div>' +
+      '<span class="status ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span></div>' +
+    '<div class="d-section"><div class="d-label">the two stories <span class="line"></span></div>' +
+      '<div class="claim"><div class="claim-head"><span>agent claim</span><span class="check" id="chk-agent">checking…</span></div><pre>' + jsonHtml(r.agent_claim) + '</pre></div>' +
+      '<div class="claim"><div class="claim-head"><span>merchant claim</span><span class="check" id="chk-site">checking…</span></div><pre>' + jsonHtml(r.site_claim) + '</pre></div>' +
+      (r.dispute ? '<div class="d-section"><div class="d-label">disagreement <span class="line"></span></div><div class="diff-list">' +
+        r.dispute.map(d => '<div class="diff-row"><b>' + esc(fieldLabel(d.field)) + '</b> — agent ' + esc(JSON.stringify(d.agent)) + ' · site ' + esc(JSON.stringify(d.site)) + '</div>').join('') +
+        '</div></div>' : '') +
+    '</div>' +
+    '<div class="d-section"><div class="d-label">signatures <span class="line"></span></div><div class="sig-block">' +
+      '<div class="sig-line"><span class="k">agent_sig</span><code>' + esc(r.agent_sig) + '</code><button class="copy" data-copy="' + esc(r.agent_sig) + '">copy</button></div>' +
+      '<div class="sig-line"><span class="k">site_sig</span><code>' + esc(r.site_sig) + '</code><button class="copy" data-copy="' + esc(r.site_sig) + '">copy</button></div>' +
+    '</div></div>' +
+    (r.compensation ? '<div class="d-section"><div class="d-label">compensation receipt <span class="line"></span></div>' +
+      '<div class="comp-box">This order was undone by a second double-signed pair, bound to <span class="mono">' + esc(r.action_id) + '</span>. The ledger never deletes — it appends.</div>' +
+      '<div class="sig-block" style="margin-top:9px">' +
+      '<div class="sig-line"><span class="k">agent_sig</span><code>' + esc(r.compensation.agent_sig) + '</code><span class="check" id="chk-comp-agent" style="margin-left:auto;font:500 9px var(--font-mono);color:var(--faint)">checking…</span></div>' +
+      '<div class="sig-line"><span class="k">site_sig</span><code>' + esc(r.compensation.site_sig) + '</code><span class="check" id="chk-comp-site" style="margin-left:auto;font:500 9px var(--font-mono);color:var(--faint)">checking…</span></div>' +
+      '</div></div>' : '') +
+    '<div class="d-section"><div class="d-label">offline verification <span class="line"></span></div>' +
+      '<p class="note">Both signatures are re-checked in this tab with WebCrypto against the published keys. No trust in the server is required.</p></div>' +
+    '<div class="drawer-actions">' + actions + '</div>';
+
+  drawer.querySelectorAll('[data-dact]').forEach(b => {
+    b.onclick = async () => {
+      if (b.dataset.dact === 'copy') {
+        const ok = await copyText(JSON.stringify(r, null, 2));
+        toast(ok ? 'Receipt JSON copied' : 'Copy failed — select the text manually', ok ? 'ok' : 'err');
+        return;
+      }
+      if (b.dataset.dact === 'link') {
+        const u = new URL(location.href);
+        u.searchParams.set('receipt', r.action_id);
+        const ok = await copyText(u.href);
+        toast(ok ? 'Shareable receipt link copied' : 'Copy failed', ok ? 'ok' : 'err');
+        return;
+      }
+      b.disabled = true;
+      await receiptAction(b.dataset.dact, r.action_id);
+    };
+  });
+  const [aOk, sOk, compA, compS] = await Promise.all([
+    verifySig(keyAgent, r.agent_claim, r.agent_sig),
+    verifySig(keySite, r.site_claim, r.site_sig),
+    r.compensation ? verifySig(keyAgent, r.compensation.agent_claim, r.compensation.agent_sig) : Promise.resolve(true),
+    r.compensation ? verifySig(keySite, r.compensation.site_claim, r.compensation.site_sig) : Promise.resolve(true),
+  ]);
+  const setCheck = (id, ok, short) => {
+    const el = $(id);
+    if (!el) return;
+    el.classList.toggle('bad', !ok);
+    el.textContent = ok ? '✓ valid signature' : '✕ invalid signature';
+    if (short) el.textContent = ok ? '✓ verified' : '✕ invalid';
   };
-  requestAnimationFrame(tick);
+  setCheck('#chk-agent', aOk);
+  setCheck('#chk-site', sOk);
+  setCheck('#chk-comp-agent', compA, true);
+  setCheck('#chk-comp-site', compS, true);
 }
 
-// scroll-reveal: elements with [data-reveal] slide in as they enter the viewport
-(function revealOnScroll() {
+// ---------- command palette ----------
+const PALETTE_ITEMS = [
+  { section: 'Go to', label: 'Home', desc: 'the thesis', href: 'index.html' },
+  { section: 'Go to', label: 'Protocol', desc: 'how it works', href: 'how.html' },
+  { section: 'Go to', label: 'Guided demo', desc: 'five real steps', href: 'demo.html' },
+  { section: 'Go to', label: 'Agent run', desc: 'autonomous buyer', href: 'agent.html' },
+  { section: 'Go to', label: 'Live ledger', desc: 'all receipts', href: 'ledger.html' },
+  { section: 'Go to', label: 'Verify a receipt', desc: 'WebCrypto', href: 'verify.html' },
+  { section: 'Go to', label: 'API', desc: 'endpoints + playground', href: 'api.html' },
+  { section: 'Actions', label: 'Open newest dispute', desc: 'receipt drawer', action: 'dispute' },
+  { section: 'Actions', label: 'Toggle dishonest merchant', desc: 'simulation', action: 'flip' },
+  { section: 'Actions', label: 'Reset the public ledger', desc: 'clears receipts', action: 'reset' },
+];
+let paletteOpen = false;
+
+function ensurePalette() {
+  let el = $('#palette-backdrop');
+  if (el) return el;
+  el = document.createElement('div');
+  el.id = 'palette-backdrop';
+  el.className = 'palette-backdrop';
+  el.hidden = true;
+  el.innerHTML =
+    '<div class="palette" role="dialog" aria-modal="true" aria-label="Command palette">' +
+    '<input class="palette-input" id="palette-input" placeholder="Go to a page or run an action…" autocomplete="off" spellcheck="false">' +
+    '<div class="palette-list" id="palette-list"></div>' +
+    '<div class="palette-foot"><span><kbd>↑</kbd><kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></div>' +
+    '</div>';
+  document.body.appendChild(el);
+  el.addEventListener('click', (e) => { if (e.target === el) closePalette(); });
+  const input = $('#palette-input');
+  input.addEventListener('input', () => renderPalette(input.value));
+  input.addEventListener('keydown', (e) => {
+    const items = [...$('#palette-list').querySelectorAll('.palette-item')];
+    const idx = items.findIndex(x => x.classList.contains('active'));
+    if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(items.length - 1, idx + 1)]?.classList.add('active'); items[Math.min(items.length - 1, idx + 1)]?.scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[Math.max(0, idx - 1)]?.classList.add('active'); items[Math.max(0, idx - 1)]?.scrollIntoView({ block: 'nearest' }); }
+    else if (e.key === 'Enter') { e.preventDefault(); (items[idx] || items[0])?.click(); }
+  });
+  return el;
+}
+
+function renderPalette(q) {
+  const term = String(q || '').trim().toLowerCase();
+  const list = $('#palette-list');
+  const items = PALETTE_ITEMS.filter(it => !term || (it.label + ' ' + it.desc + ' ' + it.section).toLowerCase().includes(term));
+  if (!items.length) { list.innerHTML = '<div class="palette-empty">No matches</div>'; return; }
+  list.innerHTML = '';
+  let section = '';
+  items.forEach((it, i) => {
+    if (it.section !== section) {
+      section = it.section;
+      const h = document.createElement('div');
+      h.className = 'palette-section';
+      h.textContent = section;
+      list.appendChild(h);
+    }
+    const b = document.createElement('button');
+    b.className = 'palette-item' + (i === 0 ? ' active' : '');
+    b.innerHTML = '<span>' + esc(it.label) + '</span><span class="p-desc">' + esc(it.desc) + '</span>';
+    b.onclick = () => { closePalette(); runPaletteItem(it); };
+    list.appendChild(b);
+  });
+}
+
+function openPalette() {
+  const el = ensurePalette();
+  el.hidden = false;
+  paletteOpen = true;
+  const input = $('#palette-input');
+  input.value = '';
+  renderPalette('');
+  input.focus();
+}
+
+function closePalette() {
+  const el = $('#palette-backdrop');
+  if (!el) return;
+  el.hidden = true;
+  paletteOpen = false;
+}
+
+async function runPaletteItem(it) {
+  if (it.href) { location.href = it.href; return; }
+  if (it.action === 'flip') {
+    const out = await api('flip', {});
+    toast(out.message || (out.flipped ? 'Dishonest merchant simulation on' : 'Simulation off'), out.flipped ? 'err' : 'ok');
+    await loadState();
+    document.dispatchEvent(new CustomEvent('pacioli:refresh'));
+  } else if (it.action === 'dispute') {
+    const s = window.__pstate || await loadState();
+    const d = s && [...s.receipts].reverse().find(r => r.status === 'disputed');
+    if (d) openReceipt(d.action_id, s);
+    else toast('No disputes on the ledger right now', 'ok');
+  } else if (it.action === 'reset') {
+    if (!confirm('Reset the public ledger for everyone? Receipts and the simulation state are cleared; signing keys stay.')) return;
+    await api('reset', {});
+    toast('Ledger reset — signing keys unchanged', 'ok');
+    await loadState();
+    document.dispatchEvent(new CustomEvent('pacioli:refresh'));
+  }
+}
+
+// ---------- motion / nav / docs ----------
+function initReveal() {
   const els = document.querySelectorAll('[data-reveal]');
   if (!els.length) return;
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -278,14 +597,48 @@ function countUp(el, to, suffix) {
   }
   const io = new IntersectionObserver((entries) => entries.forEach(en => {
     if (en.isIntersecting) { en.target.classList.add('revealed'); io.unobserve(en.target); }
-  }), { threshold: .1 });
+  }), { threshold: .08 });
   els.forEach(e => {
-    e.style.transitionDelay = (Math.min(parseInt(e.dataset.reveal, 10) || 0, 6) * 70) + 'ms';
+    e.style.transitionDelay = (Math.min(parseInt(e.dataset.reveal, 10) || 0, 6) * 60) + 'ms';
     io.observe(e);
   });
-})();
+}
 
-// highlight the current page in the header nav
+function countUp(el, to, suffix) {
+  if (!el) return;
+  const target = Number(to) || 0;
+  const m = String(el.textContent).match(/-?\d+/);
+  const cur = m ? parseInt(m[0], 10) : 0;
+  if (cur === target) {
+    if (suffix !== undefined && el.textContent !== String(target + suffix)) el.textContent = target + suffix;
+    return;
+  }
+  const t0 = performance.now(), dur = 620;
+  const tick = (t) => {
+    const p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = Math.round(cur + (target - cur) * e) + (suffix || '');
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
+function initToc() {
+  const links = [...document.querySelectorAll('.toc a[href^="#"]')];
+  if (!links.length) return;
+  links[0].classList.add('active');
+  if (!('IntersectionObserver' in window)) return;
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(en => {
+      if (!en.isIntersecting) return;
+      links.forEach(a => a.classList.remove('active'));
+      const a = map.get(en.target.id);
+      if (a) a.classList.add('active');
+    });
+  }, { rootMargin: '-90px 0px -70% 0px', threshold: 0 });
+  document.querySelectorAll('.chapter[id]').forEach(c => io.observe(c));
+}
+
 (function setActiveNav() {
   const here = location.pathname.split('/').pop() || 'index.html';
   document.querySelectorAll('.site-nav a').forEach(a => {
@@ -293,19 +646,46 @@ function countUp(el, to, suffix) {
   });
 })();
 
+// global keyboard + copy delegation
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); paletteOpen ? closePalette() : openPalette(); }
+  if (e.key === 'Escape') {
+    if (paletteOpen) closePalette();
+    else if ($('#drawer') && $('#drawer').classList.contains('open')) closeDrawer();
+  }
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  e.preventDefault();
+  const ok = await copyText(b.dataset.copy || '');
+  const old = b.textContent;
+  b.textContent = ok ? 'copied' : 'failed';
+  setTimeout(() => { b.textContent = old; }, 1400);
+});
+const paletteOpenBtn = $('#palette-open');
+if (paletteOpenBtn) paletteOpenBtn.onclick = openPalette;
+
+// poll only while the tab is visible; refresh immediately on return
+function startPolling(fn, ms) {
+  let timer = null;
+  const run = () => { if (!document.hidden) Promise.resolve(fn()).catch(err => console.warn('pacioli poll:', err)); };
+  run();
+  timer = setInterval(run, ms);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
+  return () => clearInterval(timer);
+}
+
 // ---------- mobile experience pack ----------
 // Phones get their own taste: a thumb-reach tab bar, a receipt stamp that slams
 // across the screen on every signed transaction, pull-to-sync, and a docked
-// mission-control bar on the agent page. Everything is injected here so pages
-// stay clean; all motion respects prefers-reduced-motion.
+// mission-control bar on the agent page.
 const PacioliMobile = (function () {
-  const mqMobile = matchMedia('(max-width: 640px)');
+  const mqMobile = matchMedia('(max-width: 760px)');
   const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
   const syncHandlers = [];
   const onSync = (fn) => { syncHandlers.push(fn); };
 
-  // — bottom tab bar: mobile's own navigation. How-it-works and API stay reachable
-  //   from the home page's numbered list and the footer on every page.
   (function buildTabBar() {
     const here = location.pathname.split('/').pop() || 'index.html';
     const ico = {
@@ -332,8 +712,6 @@ const PacioliMobile = (function () {
     document.body.appendChild(bar);
   })();
 
-  // — receipt stamp: the payoff moment. Fires on mobile only; desktop keeps the
-  //   quiet toast + row animation.
   let stampEl = null;
   function stamp(receipt) {
     if (!mqMobile.matches || !receipt) return;
@@ -346,8 +724,8 @@ const PacioliMobile = (function () {
     const ok = receipt.status === 'reconciled';
     const p = receipt.params || {};
     const itemTxt = receipt.action === 'order'
-      ? (ITEMS[p.item] || p.item || '') + ' × ' + (p.qty || '?') + ' · $' + (p.price || '?')
-      : 'refund of ' + (p.order || '—') + ' · $' + (p.amount || '?');
+      ? (ITEMS[p.item] || p.item || '') + ' × ' + (p.qty || '?') + ' · ' + money(p.price)
+      : 'refund of ' + (p.order || '—') + ' · ' + money(p.amount);
     stampEl.innerHTML =
       '<div class="stamp-card' + (ok ? '' : ' disputed') + '">' +
       '<div class="stamp-status">' + (ok ? 'RECONCILED' : 'DISPUTED') + '</div>' +
@@ -358,7 +736,6 @@ const PacioliMobile = (function () {
       '<div class="stamp-item">' + esc(itemTxt) + '</div>' +
       '<div class="stamp-hint">tap to continue</div>' +
       '</div>';
-    stampEl.classList.remove('out');
     stampEl.classList.add('open');
     buzz(ok ? 12 : [30, 60, 30]);
     clearTimeout(stampEl._h);
@@ -367,12 +744,10 @@ const PacioliMobile = (function () {
   function hideStamp() {
     if (!stampEl) return;
     clearTimeout(stampEl._h);
-    stampEl.classList.add('out');
-    setTimeout(() => { if (stampEl) { stampEl.classList.remove('open', 'out'); } }, 160);
+    stampEl.classList.remove('open');
   }
 
-  // — pull-to-sync: drag down at the top of any page to refresh the ledger.
-  //   Pages register their refresh via onSync(); pages without one say so honestly.
+  // pull-to-sync: drag down at the top of any page to refresh the ledger.
   (function pullToSync() {
     const pill = document.createElement('div');
     pill.id = 'sync-pill';
@@ -410,3 +785,17 @@ const PacioliMobile = (function () {
   return { stamp, onSync, buzz };
 })();
 window.PacioliMobile = PacioliMobile;
+
+initReveal();
+initToc();
+
+// every page should show the public dispute banner and the ledger status, even pages
+// that do not poll. Give page scripts a beat to populate state first, then fill chrome.
+setTimeout(() => { if (!window.__pstate) loadState(); }, 350);
+
+// deep link: /ledger.html?receipt=act_0001 opens that receipt as evidence
+(function openSharedReceipt() {
+  const id = new URLSearchParams(location.search).get('receipt');
+  if (!id) return;
+  setTimeout(async () => { const s = window.__pstate || await loadState(); if (s) openReceipt(id, s); }, 450);
+})();

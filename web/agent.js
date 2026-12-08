@@ -49,6 +49,7 @@ async function runAgent() {
     // 2 — read public trust evidence BEFORE spending anything
     line('step', 'GET /api/state — reading the public trust evidence');
     let st = await api('state');
+    if (st.error) throw new Error(st.error);
     line('think', 'wallet holds $' + st.wallet + ' — policy: merchants below score ' + threshold + ' or with any public dispute are out');
     const eligible = [];
     for (const k of ['honest', 'villain']) {
@@ -97,8 +98,10 @@ async function runAgent() {
       if (out.refusal) { line('warn', 'instant order requires human sign-off — not granted in this run; the refusal gate held'); continue; }
       const r = out.receipt;
       myReceipts.push(r);
-      const aOk = await verifySig(st.keys.agent.public_key, r.agent_claim, r.agent_sig);
-      const sOk = await verifySig(st.keys[p.m].public_key, r.site_claim, r.site_sig);
+      const [aOk, sOk] = await Promise.all([
+        verifySig(st.keys.agent.public_key, r.agent_claim, r.agent_sig),
+        verifySig(st.keys[p.m].public_key, r.site_claim, r.site_sig),
+      ]);
       if (aOk && sOk) verified++;
       if (r.status === 'reconciled') {
         spent += r.params.price;
@@ -140,6 +143,10 @@ async function runAgent() {
     if (abortRun) return;
     line('step', 'GET /api/state — final read; trust scores recomputed from signed evidence');
     st = await api('state');
+    if (st.error) throw new Error(st.error);
+    window.__pstate = st;
+    renderBanner(st);
+    renderLedgerMeta(st);
     line('ok', 'meridian-supply score ' + st.scores.honest.score + '/100 · cobalt-digital score ' + st.scores.villain.score + '/100 · wallet $' + st.wallet);
     line('sys', 'mission complete — ' + myReceipts.length + ' receipts signed, every one independently verifiable forever');
 
@@ -153,6 +160,7 @@ async function runAgent() {
       : 'No merchant broke its story this run — every receipt reconciled. Flip the dishonest-merchant simulation on the demo page, run me again, and watch the difference.';
     $('#rep-scores').textContent = 'Trust after the run — Meridian Supply ' + st.scores.honest.score + '/100 · Cobalt Digital ' + st.scores.villain.score + '/100 · ledger rev ' + (st.rev || 'in-memory') + '.';
     $('#report').hidden = false;
+    $('#report').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (e) {
     line('err', 'agent error: ' + (e && e.message || e));
   } finally {
@@ -172,6 +180,7 @@ $('#stop').onclick = stopAgent;
   dock.innerHTML = '<button class="btn btn-primary" id="m-run">Run the agent</button>' +
     '<button class="btn btn-outline-danger" id="m-stop" disabled>Stop</button>';
   document.body.appendChild(dock);
+  document.body.classList.add('has-dock');
   $('#m-run').onclick = runAgent;
   $('#m-stop').onclick = stopAgent;
 })();

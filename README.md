@@ -60,13 +60,18 @@ HTTPS, JSON, ECDSA signatures, and a public API. No blockchain, no custom wallet
    signature locally in the browser, blacklists a merchant the moment its story contradicts
    the observed facts, and files a mission report.
 
+Every receipt on the site opens as evidence: click a row to inspect both claims, both raw
+signatures, the exact disagreement, and a live WebCrypto re-check in your tab. Receipt links are
+shareable (`?receipt=act_0001`). The ledger page adds status/merchant filters and search; the API
+page includes a real request playground. `⌘K` (or `Ctrl+K`) opens a command palette anywhere.
+
 ## API
 
 | Method & path | Body | Returns |
 | --- | --- | --- |
-| `GET /api/state` | — | Full snapshot: wallet, published keys, trust scores, every receipt |
+| `GET /api/state` | — | Full snapshot: wallet, published keys, trust scores, every receipt — both signatures (and any compensation pair) re-verified on read |
 | `POST /api/buy` | `{ site, item, qty, irreversible?, confirm? }` | A receipt — or a refusal awaiting explicit confirmation |
-| `POST /api/refund` | `{ action_id }` | A refund receipt, signed by both parties |
+| `POST /api/refund` | `{ action_id }` | A refund receipt, signed by both parties. An order can be compensated only once, so a repeated refund is rejected instead of minting money |
 | `POST /api/cancel` | `{ action_id }` | Rollback within the undo window, as a double-signed compensation receipt |
 | `POST /api/flip` | — | Toggles the simulated dishonest merchant (operator test harness) |
 | `POST /api/reset` | — | Fresh ledger; signing keys unchanged |
@@ -155,19 +160,20 @@ node smoke.js                        # against localhost:3000
 node smoke.js https://pacioli-rosy.vercel.app   # against the live deployment
 ```
 
-13 checks cover the full protocol lifecycle: reconciliation, refusal of unconfirmed
-irreversible orders, the disputed order, the lying refund, rollback and the
-no-double-compensation rule, wallet arithmetic, trust scores, public flags, and offline
-re-verification of every receipt.
+15 checks cover the full protocol lifecycle: reconciliation, refusal of unconfirmed
+irreversible orders, the disputed order, the lying refund, rollback, the no-double-compensation
+rule (including a repeated refund), wallet arithmetic, trust scores, public flags, offline
+re-verification of every receipt, and verification of compensation signatures.
 
 ## Repository layout
 
 ```
 api/index.js    the entire protocol — one zero-dependency serverless function
 server.js       local dev server (same handler, same routes, same manifest route)
-web/            the site: home, how-it-works, guided demo, agent run, live ledger,
-                in-browser verifier (WebCrypto), API docs — seven static pages,
-                one shared design system
+web/            the site: home, protocol, guided demo, agent run, live ledger,
+                in-browser verifier (WebCrypto), API docs + playground — static pages,
+                a shared dark design system, self-hosted type, receipt-evidence drawer
+web/fonts/      self-hosted Inter Tight, JetBrains Mono and Instrument Serif (woff2)
 smoke.js        end-to-end test suite
 vercel.json     route table (API + agent discovery manifest)
 ```

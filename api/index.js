@@ -294,6 +294,11 @@ function doBuy(idents, st, { site, item, qty, irreversible, confirm }) {
 function doRefund(idents, st, { action_id }) {
   const order = st.receipts.find(r => r.action_id === action_id && r.action === 'order' && r.status === 'reconciled');
   if (!order) return { error: 'no reconciled order found for ' + (action_id || '(missing action_id)') };
+  // an order can be compensated exactly once — otherwise a repeated refund would mint
+  // money against the same receipt
+  if (st.receipts.some(x => (x.action === 'refund' || x.action === 'cancel') && x.params && x.params.order === action_id)) {
+    return { error: 'order already compensated — no double refund' };
+  }
   const merchant = idents[order.site];
   const agent = idents.agent;
   const amount = order.params.price;
@@ -401,11 +406,24 @@ async function snapshot() {
   for (const [k, idn] of Object.entries(idents)) {
     keys[k] = { id: idn.id, role: idn.role, algorithm: 'ECDSA P-256', public_key: keyHex(idn), fingerprint: fingerprint(idn) };
   }
-  const receipts = st.receipts.map(r => ({
-    ...r,
-    agent_sig_ok: verifyClaim(keys.agent.public_key, r.agent_claim, r.agent_sig),
-    site_sig_ok: verifyClaim(keys[r.site].public_key, r.site_claim, r.site_sig),
-  }));
+  const receipts = st.receipts.map(r => {
+    const siteKey = keys[r.site].public_key;
+    const out = {
+      ...r,
+      agent_sig_ok: verifyClaim(keys.agent.public_key, r.agent_claim, r.agent_sig),
+      site_sig_ok: verifyClaim(siteKey, r.site_claim, r.site_sig),
+    };
+    // a compensation receipt carries one more double-signed pair — verify it too, so
+    // "rolled back" is evidence rather than a trusted label
+    if (r.compensation) {
+      out.compensation = {
+        ...r.compensation,
+        agent_sig_ok: verifyClaim(keys.agent.public_key, r.compensation.agent_claim, r.compensation.agent_sig),
+        site_sig_ok: verifyClaim(siteKey, r.compensation.site_claim, r.compensation.site_sig),
+      };
+    }
+    return out;
+  });
   return {
     name: 'Pacioli',
     tagline: 'double-entry receipts for software agents',
@@ -505,6 +523,7 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Max-Age', '600');
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   let u;
   try { u = new URL(req.url, 'http://local'); } catch { u = new URL('/api/state', 'http://local'); }

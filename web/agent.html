@@ -3,25 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#07090b">
 <meta name="description" content="Watch the Pacioli buyer agent run autonomously: it reads trust evidence, plans a budget, executes orders over the API, verifies every signature locally and reacts when a merchant lies.">
 <title>Agent run — Pacioli</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6b4f'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <header class="site-header">
   <div class="container header-row">
-    <a class="brand" href="index.html">Pacioli</a>
-    <nav class="site-nav">
-      <a href="how.html">How it works</a>
+    <a class="brand" href="index.html" aria-label="Pacioli home">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+        <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+      </svg>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="how.html">Protocol</a>
       <a href="demo.html">Demo</a>
-      <a href="agent.html">Agent run</a>
+      <a href="agent.html">Agent</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
     </nav>
-    <a class="header-cta" href="demo.html">Run the demo</a>
+    <div class="header-actions">
+      <button class="kbd-btn" id="palette-open" aria-label="Open command palette">⌘ K</button>
+      <a class="header-cta" href="demo.html">Run the demo</a>
+    </div>
   </div>
 </header>
 
@@ -29,64 +40,85 @@
 
 <main>
 
-  <section class="page-head container">
+  <section class="page-head container" data-reveal="1">
     <p class="kicker">Agent run</p>
-    <h1>Watch software shop on its own behalf.</h1>
+    <h1>Software shopping on its <em>own behalf.</em></h1>
     <p class="lede">
       No buttons for you this time. The buyer agent discovers the protocol from
       <span class="mono">/.well-known/pacioli.json</span>, reads the public trust evidence, plans
-      a shopping run inside a budget, executes it over the same API you would use, verifies
-      every signature <strong>locally in this tab</strong> — and reacts the moment a merchant
-      lies. Every step below is real: real endpoints, real ECDSA signatures, real receipts on a
-      persistent ledger.
+      a shopping run inside a budget, executes it over the same API you would use, verifies every
+      signature <strong>locally in this tab</strong> — and reacts the moment a merchant lies.
     </p>
   </section>
 
-  <section class="container" style="padding-top: 20px;">
+  <section class="container mission-grid" data-reveal="2">
 
-    <div class="panel">
-      <div class="order-form">
-        <label>Mission budget
+    <aside class="mission-panel">
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Mission control</span><span class="mono" style="font-size:9px;color:var(--faint)">buyer v0.2</span></div>
+        <div class="field" style="margin-bottom: 12px;">
+          <span>Budget</span>
           <select id="budget">
             <option value="40">$40</option>
             <option value="60" selected>$60</option>
             <option value="85">$85</option>
           </select>
-        </label>
-        <label>Trust policy
+        </div>
+        <div class="field">
+          <span>Trust policy</span>
           <select id="policy">
             <option value="100" selected>Only spotless merchants (score 100)</option>
             <option value="70">Accept score ≥ 70</option>
-            <option value="1">Anyone with a key (no standard)</option>
+            <option value="1">Anyone with a key</option>
           </select>
-        </label>
-        <div class="order-buttons">
+        </div>
+        <div class="mission-actions" style="margin-top: 14px;">
           <button class="btn btn-primary" id="run">Run the agent</button>
           <button class="btn btn-outline-danger" id="stop" disabled>Stop</button>
         </div>
+        <p class="note">
+          The agent cannot flip the dishonest-merchant switch — that belongs to the site operator.
+          It can only <strong>detect and document</strong> dishonesty, which is exactly the power
+          the protocol gives a buyer.
+        </p>
       </div>
-      <p class="note" style="margin-top: 10px;">
-        The agent will not press the dishonest-merchant toggle — that switch belongs to the site
-        operator. It can only <strong>detect and document</strong> dishonesty, which is exactly
-        the power the protocol gives a buyer.
-      </p>
-    </div>
 
-    <div class="trace" id="trace">
-      <div class="tline trace-idle">// trace idle — press “Run the agent”. Lines stream as the agent works; every POST below creates a double-signed receipt.</div>
-    </div>
-
-    <div class="panel" id="report" hidden>
-      <p class="section-title">Mission report</p>
-      <div class="report-grid">
-        <div class="report-stat"><b id="rep-spent">$0</b><span>spent of budget</span></div>
-        <div class="report-stat"><b id="rep-received">0/0</b><span>items paid for · received</span></div>
-        <div class="report-stat"><b id="rep-verified">0/0</b><span>receipts · verified locally</span></div>
-        <div class="report-stat"><b id="rep-disputes" class="red">0</b><span>disputes caught</span></div>
+      <div class="panel">
+        <div class="panel-title" style="margin-bottom: 14px;">What happens</div>
+        <ul class="mission-list">
+          <li><span class="n">01</span><span>Discover the protocol from the well-known manifest.</span></li>
+          <li><span class="n">02</span><span>Read every receipt and trust score before spending.</span></li>
+          <li><span class="n">03</span><span>Plan the largest run that fits the budget.</span></li>
+          <li><span class="n">04</span><span>Buy, then verify both signatures locally.</span></li>
+          <li><span class="n">05</span><span>Blacklist a merchant the moment its story breaks.</span></li>
+          <li><span class="n">06</span><span>Attempt recovery, then file a signed mission report.</span></li>
+        </ul>
       </div>
-      <p class="report-line" id="rep-blacklist"></p>
-      <p class="report-line" id="rep-scores"></p>
-      <p class="note">Evidence for everything above: <a href="ledger.html" id="rep-ledger-link">the receipts on the ledger</a> — or re-verify them yourself on <a href="verify.html">verify</a>.</p>
+    </aside>
+
+    <div class="mission-main">
+      <div class="console">
+        <div class="console-bar">
+          <span class="dot r"></span><span class="dot a"></span><span class="dot g"></span>
+          <span class="title">agent trace · local WebCrypto verification</span>
+        </div>
+        <div class="trace" id="trace" aria-live="polite">
+          <div class="tline trace-idle">// trace idle — press “Run the agent”. Lines stream as the agent works; every POST below creates a double-signed receipt.</div>
+        </div>
+      </div>
+
+      <div class="panel" id="report" hidden style="margin-top: 16px;">
+        <div class="panel-head"><span class="panel-title">Mission report</span><span class="pill pill-mint">signed</span></div>
+        <div class="report-grid">
+          <div class="report-stat"><b id="rep-spent">$0</b><span>spent of budget</span></div>
+          <div class="report-stat"><b id="rep-received">0/0</b><span>items paid · received</span></div>
+          <div class="report-stat"><b id="rep-verified">0/0</b><span>receipts · verified locally</span></div>
+          <div class="report-stat"><b id="rep-disputes" class="red">0</b><span>disputes caught</span></div>
+        </div>
+        <p class="report-line" id="rep-blacklist"></p>
+        <p class="report-line" id="rep-scores"></p>
+        <p class="note">Evidence for everything above: <a href="ledger.html">the receipts on the ledger</a> — or re-verify them yourself on <a href="verify.html">verify</a>.</p>
+      </div>
     </div>
 
   </section>
@@ -96,9 +128,17 @@
 <footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
-      <div>
-        <h4>Pacioli</h4>
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Pacioli home">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+            <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+          </svg>
+          <span class="brand-name">Pacioli</span>
+        </a>
         <p>Double-entry receipts for software agents. Named after Luca Pacioli, who codified double-entry bookkeeping in 1494.</p>
+        <div class="footer-status" id="footer-status"><span class="live-dot"></span> live ledger</div>
       </div>
       <div>
         <h4>Explore</h4>
@@ -106,7 +146,6 @@
           <li><a href="index.html">Home</a></li>
           <li><a href="how.html">How it works</a></li>
           <li><a href="demo.html">Guided demo</a></li>
-          <li><a href="agent.html">Agent run</a></li>
           <li><a href="ledger.html">Live ledger</a></li>
           <li><a href="verify.html">Verify a receipt</a></li>
           <li><a href="api.html">API</a></li>
@@ -115,19 +154,20 @@
       <div>
         <h4>Reference</h4>
         <ul>
-          <li><a href="https://github.com/onchaindc/pacioli">GitHub — onchaindc/pacioli</a></li>
-          <li><a href="/.well-known/pacioli.json">/.well-known/pacioli.json</a></li>
-          <li>MIT license</li>
-          <li>Built for the Open Agentic Web Challenge</li>
+          <li><a href="https://github.com/onchaindc/pacioli">GitHub repository</a></li>
+          <li><a href="/api/state">GET /api/state</a></li>
+          <li><a href="/.well-known/pacioli.json">Agent manifest</a></li>
+          <li>MIT licensed</li>
         </ul>
       </div>
     </div>
     <div class="footer-base">
-      <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
-      <span class="mono dim tiny" id="ledger-meta"></span>
-      <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
+      <span>© 2026 Pacioli — two signatures, one story.</span>
+      <span class="mono" id="ledger-meta"></span>
+      <span>ECDSA P-256 · canonical JSON · WebCrypto</span>
     </div>
   </div>
+  <div class="footer-wordmark" aria-hidden="true">PAC IOLI</div>
 </footer>
 
 <div id="toast" hidden></div>

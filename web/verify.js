@@ -1,13 +1,13 @@
 // Pacioli verify — re-verify receipts IN THE BROWSER with WebCrypto, then break one
-// on purpose. The canonical JSON + WebCrypto verification helpers live in site.js.
+// on purpose. The canonical JSON + WebCrypto helpers live in site.js.
 
-// ---------- state ----------
 let state = null;
 let current = null;
 let currentSel = null;
 
 const setBadge = (id, ok) => {
   const b = $(id);
+  if (!b) return;
   b.textContent = ok ? 'PASS' : 'FAIL';
   b.className = 'badge ' + (ok ? 'badge-pass' : 'badge-fail');
 };
@@ -20,66 +20,90 @@ const resetBadges = () => {
   $('#tamper-explain').hidden = true;
 };
 
-// ---------- claims display ----------
-function highlight(json) {
-  return esc(json).replace(
-    /("(?:delivered_qty|wallet_debited|wallet_credited|settled|refund_issued)": )([^,\n}]+)/g,
-    '<span class="hl">$1$2</span>'
-  );
+function renderClaims() {
+  $('#agent-claim').innerHTML = jsonHtml(current.agent_claim);
+  $('#site-claim').innerHTML = jsonHtml(current.site_claim);
 }
 
-function renderClaims() {
-  $('#agent-claim').innerHTML = highlight(JSON.stringify(current.agent_claim, null, 2));
-  $('#site-claim').innerHTML = highlight(JSON.stringify(current.site_claim, null, 2));
+async function verifyCurrent(showToast) {
+  if (!current) return;
+  const [agentOk, siteOk] = await Promise.all([
+    verifySig(state.keys.agent.public_key, current.agent_claim, current.agent_sig),
+    verifySig(state.keys[current.site].public_key, current.site_claim, current.site_sig),
+  ]);
+  setBadge('#badge-agent', agentOk);
+  setBadge('#badge-site', siteOk);
+  if (showToast) toast(agentOk && siteOk
+    ? 'Both signatures rebuilt from canonical JSON and checked with WebCrypto'
+    : 'A signature failed — the claim or the key does not match', agentOk && siteOk ? 'ok' : 'err');
+  return agentOk && siteOk;
 }
 
 function renderPicker() {
   const sel = $('#receipt-select');
+  const previous = sel.value || currentSel;
   sel.innerHTML = '';
   const list = [...state.receipts].reverse();
   $('#empty-note').hidden = list.length > 0;
+  if (!list.length) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'No receipts on the ledger yet';
+    sel.appendChild(opt);
+  }
   for (const r of list) {
     const opt = document.createElement('option');
     opt.value = r.action_id;
     opt.textContent = r.action_id + ' · ' + r.action + ' · ' + r.status + ' · ' + merchantName(r.site);
     sel.appendChild(opt);
   }
-  if (currentSel && list.some(r => r.action_id === currentSel)) sel.value = currentSel;
-  pick();
+  if (previous && list.some(r => r.action_id === previous)) sel.value = previous;
+  pickAuto();
 }
 
-function pick() {
+function pickAuto() {
   currentSel = $('#receipt-select').value || null;
   const next = state.receipts.find(r => r.action_id === currentSel) || null;
-  // signatures of a given receipt never change — keep verification results unless
-  // the selection itself moved (signatures are immutable; sig_ok cannot flip for
-  // the same receipt while keys are stable)
-  const selectionChanged = !next || !current || current.action_id !== next.action_id;
+  const changed = !next || !current || current.action_id !== next.action_id;
   current = next;
   if (!current) {
     $('#agent-claim').textContent = '// no receipt selected';
     $('#site-claim').textContent = '// no receipt selected';
-    if (selectionChanged) resetBadges();
+    if (changed) resetBadges();
     return;
   }
-  if (selectionChanged) resetBadges();
-  renderClaims();
+  if (changed) {
+    resetBadges();
+    renderClaims();
+    verifyCurrent(false);
+  }
 }
 
-$('#receipt-select').onchange = pick;
+$('#receipt-select').onchange = () => {
+  pickAuto();
+  document.querySelector('.verify-grid').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
 
-// ---------- verify + tamper ----------
-$('#verify-btn').onclick = async () => {
-  if (!current) return;
-  const agentOk = await verifySig(state.keys.agent.public_key, current.agent_claim, current.agent_sig);
-  const siteOk = await verifySig(state.keys[current.site].public_key, current.site_claim, current.site_sig);
-  setBadge('#badge-agent', agentOk);
-  setBadge('#badge-site', siteOk);
-  toast('Both signatures rebuilt from canonical JSON and checked with WebCrypto', agentOk && siteOk ? 'ok' : 'err');
+$('#verify-btn').onclick = () => verifyCurrent(true);
+
+$('#verify-all-btn').onclick = async () => {
+  const note = $('#verify-all-note');
+  if (!state.receipts.length) { note.textContent = 'Nothing to verify yet — run the demo first.'; return; }
+  note.textContent = 'Verifying ' + state.receipts.length + ' receipts in this tab…';
+  let ok = 0;
+  for (const r of state.receipts) {
+    const [a, s] = await Promise.all([
+      verifySig(state.keys.agent.public_key, r.agent_claim, r.agent_sig),
+      verifySig(state.keys[r.site].public_key, r.site_claim, r.site_sig),
+    ]);
+    if (a && s) ok++;
+  }
+  note.textContent = '✓ ' + ok + ' of ' + state.receipts.length + ' receipts carry two valid signatures, re-checked with WebCrypto against the published keys.';
+  toast(ok === state.receipts.length ? 'All ' + ok + ' receipts verified locally' : (state.receipts.length - ok) + ' receipt(s) failed verification', ok === state.receipts.length ? 'ok' : 'err');
 };
 
 $('#tamper-btn').onclick = async () => {
-  if (!current) return;
+  if (!current) { toast('Select a receipt first', 'err'); return; }
   const obs = (current.agent_claim.observed || {});
   let field, before, after;
   const forged = JSON.parse(JSON.stringify(current.agent_claim));
@@ -93,45 +117,54 @@ $('#tamper-btn').onclick = async () => {
     toast('This receipt has no tamperable outcome field', 'err');
     return;
   }
-  // The agent signature covers the ORIGINAL claim — it must fail against the forged one.
-  const agentFail = !(await verifySig(state.keys.agent.public_key, forged, current.agent_sig));
-  // The merchant signature covers the MERCHANT claim, which we did not touch.
-  const siteOk = await verifySig(state.keys[current.site].public_key, current.site_claim, current.site_sig);
+  // The original claim still verifies; the forged one must not.
+  const [originalOk, forgedOk, siteOk] = await Promise.all([
+    verifySig(state.keys.agent.public_key, current.agent_claim, current.agent_sig),
+    verifySig(state.keys.agent.public_key, forged, current.agent_sig),
+    verifySig(state.keys[current.site].public_key, current.site_claim, current.site_sig),
+  ]);
+  const caught = !forgedOk;
   $('#res-tamper').hidden = false;
-  setBadge('#badge-tamper', !agentFail);
-  setBadge('#badge-agent', true); // untouched claim still verifies — show it explicitly
+  const badge = $('#badge-tamper');
+  badge.textContent = caught ? 'FORGERY CAUGHT' : 'FORGERY PASSED';
+  badge.className = 'badge ' + (caught ? 'badge-pass' : 'badge-fail');
+  setBadge('#badge-agent', originalOk);
   setBadge('#badge-site', siteOk);
   $('#tamper-field').textContent = field + ': ' + before + ' → ' + after;
   $('#tamper-explain').hidden = false;
   $('#tamper-explain').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  toast('One field altered — the agent signature now FAILS. Forgery detected.', 'err');
+  if (caught) toast('One field altered — the agent signature now FAILS. Forgery detected.', 'err');
+  else toast('Unexpected: the forged claim verified. Investigate.', 'err');
 };
 
-// ---------- init ----------
+// ---------- init + live sync ----------
 async function init() {
   if (!window.crypto || !crypto.subtle) {
     toast('WebCrypto unavailable in this context — open the site over HTTPS', 'err');
     return;
   }
-  state = await loadState();
+  const s = await loadState();
+  if (!s) return;
+  state = s;
   renderKeysInto('#keys-body', state);
   renderPicker();
 }
 init();
 
-// Refresh in place: only rebuild the picker (and reset badges) when the ledger actually
-// gained or changed receipts — never wipe verification results mid-inspection.
 async function syncOnce() {
-  const prevIds = state ? state.receipts.map(r => r.action_id + ':' + r.status).join(',') : '';
-  state = await loadState();
+  const prev = state ? state.receipts.map(r => r.action_id + ':' + r.status).join(',') : '';
+  const s = await loadState();
+  if (!s) return;
+  state = s;
   renderKeysInto('#keys-body', state);
   const ids = state.receipts.map(r => r.action_id + ':' + r.status).join(',');
-  if (ids !== prevIds) {
+  if (ids !== prev) {
     renderPicker();
   } else if (current) {
     const fresh = state.receipts.find(r => r.action_id === current.action_id);
     if (fresh) { current = fresh; renderClaims(); }
   }
 }
-setInterval(syncOnce, 3000);
+startPolling(syncOnce, 3000);
+document.addEventListener('pacioli:refresh', syncOnce);
 window.PacioliMobile && PacioliMobile.onSync(syncOnce);

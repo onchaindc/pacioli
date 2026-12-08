@@ -46,12 +46,18 @@ function check(name, cond, extra) {
   r = await api('cancel', { action_id: villainOrder });
   check('9  refund then rollback is rejected (no double compensation)', r.error && /already refunded/.test(r.error), r);
 
+  r = await api('refund', { action_id: villainOrder });
+  check('10 duplicate refund is rejected (no minted money)', r.error && /already compensated/.test(r.error), r);
+
   const st = await api('state');
-  check('10 wallet ends at 55 (100 -18 -24 -12 -9 +0 +18)', st.wallet === 55, st.wallet);
-  check('11 honest score 100, villain score 33', st.scores.honest.score === 100 && st.scores.villain.score === 33, st.scores);
-  check('12 villain publicly flagged, honest not flagged', st.scores.villain.flagged === true && st.scores.honest.flagged === false, st.scores);
-  check('13 every receipt double-verifies against public keys', st.receipts.every(x => x.agent_sig_ok && x.site_sig_ok),
+  check('11 wallet ends at 55 (100 -18 -24 -12 -9 +0 +18)', st.wallet === 55, st.wallet);
+  check('12 honest score 100, villain score 33', st.scores.honest.score === 100 && st.scores.villain.score === 33, st.scores);
+  check('13 villain publicly flagged, honest not flagged', st.scores.villain.flagged === true && st.scores.honest.flagged === false, st.scores);
+  check('14 every receipt double-verifies against public keys', st.receipts.every(x => x.agent_sig_ok && x.site_sig_ok),
     st.receipts.map(x => [x.action_id, x.agent_sig_ok, x.site_sig_ok]));
+  const rolled = st.receipts.find(x => x.status === 'rolled_back');
+  check('15 compensation signatures verify too', rolled && rolled.compensation && rolled.compensation.agent_sig_ok && rolled.compensation.site_sig_ok,
+    rolled && rolled.compensation);
 
   console.log(fails === 0 ? '\nALL CHECKS PASSED' : '\n' + fails + ' CHECK(S) FAILED');
   process.exit(fails === 0 ? 0 : 1);

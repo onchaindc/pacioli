@@ -1,4 +1,4 @@
-// Pacioli how-it-works — interactive anatomy of a receipt.
+// Pacioli protocol page — interactive anatomy of a receipt.
 // A sample receipt (exactly the shape the API returns), one row per field.
 
 const SAMPLE = [
@@ -15,7 +15,7 @@ const SAMPLE = [
   {
     f: 'params', v: '{ item, qty, price }',
     title: 'params — the agreed terms',
-    text: 'What was ordered: the item, the quantity, the integer price. Both sides sign identical params, so a merchant cannot later claim you ordered something else. Reversibility is signed here too — it cannot be quietly changed after the fact.',
+    text: 'What was ordered: item, quantity, integer price. Both sides sign identical params, so a merchant cannot later claim you ordered something else. Reversibility is signed here too — it cannot be quietly changed after the fact.',
   },
   {
     f: 'agent_claim.observed', v: '{ delivered_qty: 0, wallet_debited: 24 }',
@@ -58,8 +58,12 @@ const tb = $('#anat-table');
 SAMPLE.forEach((row, i) => {
   const tr = document.createElement('tr');
   tr.className = 'anat-row';
+  tr.tabIndex = 0;
+  tr.setAttribute('role', 'button');
   tr.innerHTML = '<td class="anat-f">' + esc(row.f) + '</td><td class="anat-v">' + esc(row.v) + '</td>';
-  tr.onclick = () => select(i);
+  const pick = () => select(i);
+  tr.onclick = pick;
+  tr.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
   tb.appendChild(tr);
 });
 

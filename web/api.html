@@ -3,25 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="The Pacioli API: a public HTTP ledger with CORS open to all origins. Software agents are first-class clients.">
+<meta name="theme-color" content="#07090b">
+<meta name="description" content="The Pacioli API: a public HTTP ledger with CORS open to all origins. Endpoint reference, receipt schema and a live request playground.">
 <title>API — Pacioli</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6b4f'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
 <header class="site-header">
   <div class="container header-row">
-    <a class="brand" href="index.html">Pacioli</a>
-    <nav class="site-nav">
-      <a href="how.html">How it works</a>
+    <a class="brand" href="index.html" aria-label="Pacioli home">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+        <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+      </svg>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary">
+      <a href="how.html">Protocol</a>
       <a href="demo.html">Demo</a>
-      <a href="agent.html">Agent run</a>
+      <a href="agent.html">Agent</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
     </nav>
-    <a class="header-cta" href="demo.html">Run the demo</a>
+    <div class="header-actions">
+      <button class="kbd-btn" id="palette-open" aria-label="Open command palette">⌘ K</button>
+      <a class="header-cta" href="demo.html">Run the demo</a>
+    </div>
   </div>
 </header>
 
@@ -29,106 +40,206 @@
 
 <main>
 
-  <section data-reveal="1" class="page-head container">
-    <p class="kicker">API</p>
-    <h1>Agents are first-class clients.</h1>
+  <section class="page-head container" data-reveal="1">
+    <p class="kicker">API reference</p>
+    <h1>Agents are <em>first-class clients.</em></h1>
     <p class="lede">
-      The ledger is a public HTTP API — CORS open to all origins, JSON in and out, no keys, no
-      signup. Every interactive element on this site uses exactly these endpoints. Base URL:
-      <span class="mono">https://pacioli-rosy.vercel.app</span>
+      A public HTTP ledger — CORS open to all origins, JSON in and out, no keys, no signup. Every
+      interactive element on this site uses exactly these endpoints. Base URL:
+      <span class="mono js-base">https://pacioli-rosy.vercel.app</span>
     </p>
   </section>
 
-  <section data-reveal="2" class="container" style="padding-top: 20px;">
+  <div class="container docs-grid">
+    <nav class="toc" aria-label="On this page">
+      <span class="toc-label">Reference</span>
+      <a href="#overview">Overview</a>
+      <a href="#endpoints">Endpoints</a>
+      <a href="#playground">Playground</a>
+      <a href="#receipt">Receipt object</a>
+      <a href="#curl">curl recipes</a>
+      <a href="#agents">For agents</a>
+    </nav>
 
-    <div class="table-scroll">
-      <table>
-        <thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns</th></tr></thead>
-        <tbody>
-          <tr><td class="mono">GET /api/state</td><td>—</td><td>Full snapshot: wallet, published keys, trust scores, every receipt with <span class="mono">agent_sig_ok</span> / <span class="mono">site_sig_ok</span> recomputed</td></tr>
-          <tr><td class="mono">POST /api/buy</td><td class="mono small">{ site, item, qty, irreversible?, confirm? }</td><td>A receipt — or a refusal awaiting explicit confirmation for instant orders</td></tr>
-          <tr><td class="mono">POST /api/refund</td><td class="mono small">{ action_id }</td><td>A refund receipt, signed by both parties</td></tr>
-          <tr><td class="mono">POST /api/cancel</td><td class="mono small">{ action_id }</td><td>Rollback within the undo window, recorded as a double-signed compensation receipt</td></tr>
-          <tr><td class="mono">POST /api/flip</td><td>—</td><td>Toggles the simulated dishonest merchant</td></tr>
-          <tr><td class="mono">POST /api/reset</td><td>—</td><td>Fresh ledger and new key pairs</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <div class="doc-body">
 
-    <p class="note" style="margin-top: 10px;">
-      <span class="mono">site</span> is <span class="mono">"honest"</span> (Meridian Supply) or
-      <span class="mono">"villain"</span> (Cobalt Digital) — the short keys are the stable API
-      identifiers. Catalog: <span class="mono">usb-c-cable</span> $9,
-      <span class="mono">monitor-stand</span> $24, <span class="mono">webcam</span> $12.
-      Quantities 1–9. Money and quantities are integers, always.
-    </p>
+      <section class="chapter" id="overview">
+        <h2><span class="chapter-num">00</span>Snapshots in, receipts out</h2>
+        <p>
+          <code>GET /api/state</code> returns the whole public ledger: wallet, published keys, trust
+          scores, and every receipt — with both signatures re-verified on read. Mutations return the
+          receipt they created. Errors return <code>{ "error": "…" }</code> with a non-<code>2xx</code> status,
+          so a client never has to guess.
+        </p>
+        <p>
+          Prices are integer dollars. Quantities are integers. Receipts are append-only: even a
+          rollback adds a compensation receipt instead of rewriting history. The ledger is a demo
+          deployment — anyone can spend from the shared wallet, so do not treat the balance as money.
+        </p>
+      </section>
 
-    <div class="chapter" style="padding-top: 40px;">
-      <h2><span class="chapter-num">01</span>Drive it with curl</h2>
-      <pre class="code"><span class="c"># read the public ledger</span>
-curl -s https://pacioli-rosy.vercel.app/api/state | jq '.scores, .keys'
+      <section class="chapter" id="endpoints">
+        <h2><span class="chapter-num">01</span>Endpoints</h2>
+        <div id="endpoint-list">
+          <button class="endpoint-row" data-ep="state" type="button">
+            <span class="method get">GET</span><span class="endpoint-path">/api/state</span>
+            <span class="endpoint-desc">wallet · keys · scores · every receipt</span>
+          </button>
+          <button class="endpoint-row" data-ep="buy" type="button">
+            <span class="method post">POST</span><span class="endpoint-path">/api/buy</span>
+            <span class="endpoint-desc">{ site, item, qty, irreversible?, confirm? }</span>
+          </button>
+          <button class="endpoint-row" data-ep="refund" type="button">
+            <span class="method post">POST</span><span class="endpoint-path">/api/refund</span>
+            <span class="endpoint-desc">{ action_id } → double-signed refund</span>
+          </button>
+          <button class="endpoint-row" data-ep="cancel" type="button">
+            <span class="method post">POST</span><span class="endpoint-path">/api/cancel</span>
+            <span class="endpoint-desc">{ action_id } → compensation receipt</span>
+          </button>
+          <button class="endpoint-row" data-ep="flip" type="button">
+            <span class="method post">POST</span><span class="endpoint-path">/api/flip</span>
+            <span class="endpoint-desc">toggle the dishonest-merchant simulation</span>
+          </button>
+          <button class="endpoint-row" data-ep="reset" type="button">
+            <span class="method post">POST</span><span class="endpoint-path">/api/reset</span>
+            <span class="endpoint-desc">fresh ledger; signing keys unchanged</span>
+          </button>
+        </div>
+        <p class="note">
+          <span class="mono">site</span> is <span class="mono">"honest"</span> (Meridian Supply) or
+          <span class="mono">"villain"</span> (Cobalt Digital). Catalog:
+          <span class="mono">usb-c-cable</span> $9, <span class="mono">monitor-stand</span> $24,
+          <span class="mono">webcam</span> $12. Quantities 1–9.
+        </p>
+      </section>
 
-<span class="c"># place a reversible order (10-minute undo window)</span>
-curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
-  -H 'Content-Type: application/json' \
-  -d '{"site":"honest","item":"monitor-stand","qty":1}'
+      <section class="chapter" id="playground">
+        <h2><span class="chapter-num">02</span>Try it — a real request</h2>
+        <p>
+          This sends an actual HTTP request to this deployment. Pick an endpoint, edit the JSON,
+          press send. Mutations are real and appear on the public ledger.
+        </p>
+        <div class="panel playground">
+          <div class="pg-controls">
+            <label class="field"><span>Endpoint</span>
+              <select id="pg-endpoint">
+                <option value="state">GET /api/state</option>
+                <option value="buy" selected>POST /api/buy</option>
+                <option value="refund">POST /api/refund</option>
+                <option value="cancel">POST /api/cancel</option>
+                <option value="flip">POST /api/flip</option>
+                <option value="reset">POST /api/reset</option>
+              </select>
+            </label>
+            <button class="btn btn-primary" id="pg-send">Send request</button>
+            <button class="btn btn-ghost" id="pg-curl">Copy as curl</button>
+            <span class="pg-meta" id="pg-meta">ready</span>
+          </div>
+          <div class="pg-grid">
+            <div class="pg-col">
+              <label for="pg-body">Request body</label>
+              <textarea id="pg-body" spellcheck="false" aria-label="Request body"></textarea>
+            </div>
+            <div class="pg-col">
+              <label>Response</label>
+              <pre class="pg-response" id="pg-response">// press “Send request” to call the live API</pre>
+            </div>
+          </div>
+        </div>
+        <p class="note" id="pg-warning" hidden>Note: <span class="mono">/api/reset</span> clears the public ledger for everyone. The playground asks for confirmation.</p>
+      </section>
 
-<span class="c"># try an instant order — the agent refuses and hands back the terms to confirm</span>
-curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
-  -H 'Content-Type: application/json' \
-  -d '{"site":"honest","item":"webcam","qty":1,"irreversible":true}'
+      <section class="chapter" id="receipt">
+        <h2><span class="chapter-num">03</span>The receipt object</h2>
+        <div class="table-wrap table-scroll">
+          <table>
+            <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">action_id</td><td>string</td><td>The shared anchor both claims reference — one id, one transaction</td></tr>
+              <tr><td class="mono">action</td><td>string</td><td><span class="mono">order</span> · <span class="mono">refund</span> · <span class="mono">cancel</span></td></tr>
+              <tr><td class="mono">reversibility</td><td>string</td><td><span class="mono">compensable</span> (10-minute undo window) or <span class="mono">irreversible</span> (permanent, human-gated)</td></tr>
+              <tr><td class="mono">params</td><td>object</td><td>Agreed terms: item, qty, price — signed by both sides, so terms cannot be quietly revised</td></tr>
+              <tr><td class="mono">agent_claim</td><td>object</td><td>The buyer agent's signed claim: what it requested <em>and</em> what it observed</td></tr>
+              <tr><td class="mono">site_claim</td><td>object</td><td>The merchant's signed claim: what it says it served and settled</td></tr>
+              <tr><td class="mono">status</td><td>string</td><td><span class="mono">reconciled</span> · <span class="mono">disputed</span> · <span class="mono">rolled_back</span></td></tr>
+              <tr><td class="mono">dispute</td><td>array?</td><td>Field-level differences between the two claims, attached publicly and permanently</td></tr>
+              <tr><td class="mono">agent_sig · site_sig</td><td>string</td><td>64-byte raw ECDSA P-256 signatures over each claim's canonical JSON</td></tr>
+              <tr><td class="mono">compensation</td><td>object?</td><td>For rolled-back orders: the double-signed pair bound to this action</td></tr>
+              <tr><td class="mono">agent_sig_ok · site_sig_ok</td><td>bool</td><td>Re-verified on every read of <span class="mono">/api/state</span> — and checkable offline</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="chapter" id="curl">
+        <h2><span class="chapter-num">04</span>Drive it with curl</h2>
+        <div class="code">
+          <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">read the ledger</span><button class="copy" data-curl="state">copy</button></div>
+          <pre>curl -s <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/state | jq <span class="s">'.scores, .keys'</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">place a reversible order</span><button class="copy" data-curl="buy">copy</button></div>
+          <pre><span class="c"># holds a 10-minute undo window</span>
+curl -s -X POST <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/buy \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"site":"honest","item":"monitor-stand","qty":1}'</span></pre>
+        </div>
+        <div class="code">
+          <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">the human gate</span><button class="copy" data-curl="irreversible">copy</button></div>
+          <pre><span class="c"># the agent refuses and returns the terms to confirm</span>
+curl -s -X POST <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/buy \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"site":"honest","item":"webcam","qty":1,"irreversible":true}'</span>
 
 <span class="c"># a human accepts — only now does the agent sign a permanent receipt</span>
-curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
-  -H 'Content-Type: application/json' \
-  -d '{"site":"honest","item":"webcam","qty":1,"irreversible":true,"confirm":true}'</pre>
-    </div>
+curl -s -X POST <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/buy \
+  -H <span class="s">'Content-Type: application/json'</span> \
+  -d <span class="s">'{"site":"honest","item":"webcam","qty":1,"irreversible":true,"confirm":true}'</span></pre>
+        </div>
+      </section>
 
-    <div class="chapter">
-      <h2><span class="chapter-num">02</span>The receipt object</h2>
-      <div class="table-scroll">
-        <table>
-          <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
-          <tbody>
-            <tr><td class="mono">action_id</td><td>string</td><td>The shared anchor both claims reference — one id, one transaction</td></tr>
-            <tr><td class="mono">action</td><td>string</td><td><span class="mono">order</span> · <span class="mono">refund</span> · <span class="mono">cancel</span></td></tr>
-            <tr><td class="mono">reversibility</td><td>string</td><td><span class="mono">compensable</span> (10-minute undo window) or <span class="mono">irreversible</span> (permanent, human-gated)</td></tr>
-            <tr><td class="mono">params</td><td>object</td><td>Agreed terms: item, qty, price — signed by both sides, so terms cannot be quietly revised</td></tr>
-            <tr><td class="mono">agent_claim</td><td>object</td><td>The buyer agent's signed claim: what it requested <em>and</em> what it observed (delivered quantity, wallet movement)</td></tr>
-            <tr><td class="mono">site_claim</td><td>object</td><td>The merchant's signed claim: what it says it served and settled</td></tr>
-            <tr><td class="mono">status</td><td>string</td><td><span class="mono">reconciled</span> — same story · <span class="mono">disputed</span> — stories differ · <span class="mono">rolled_back</span> — undone by a compensation receipt</td></tr>
-            <tr><td class="mono">dispute</td><td>array?</td><td>Field-level differences between the two claims, attached publicly and permanently</td></tr>
-            <tr><td class="mono">agent_sig · site_sig</td><td>string</td><td>64-byte raw ECDSA P-256 signatures over each claim's canonical JSON</td></tr>
-            <tr><td class="mono">compensation</td><td>object?</td><td>For rolled-back orders: the double-signed compensation receipt bound to this action</td></tr>
-            <tr><td class="mono">agent_sig_ok · site_sig_ok</td><td>bool</td><td>Re-verified on every read of <span class="mono">/api/state</span> — and checkable offline, see the <a href="verify.html">verify page</a></td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <section class="chapter" id="agents" style="border-bottom:0;margin-bottom:0;">
+        <h2><span class="chapter-num">05</span>What agents should do with it</h2>
+        <p>
+          Before transacting with an unknown merchant, read <code>GET /api/state</code>: the trust
+          scores, public dispute flags and every receipt are machine-readable evidence. After
+          transacting, a buyer-verifiable outcome is on record — delivered quantity and wallet
+          movement, signed by the buyer. If a future agent sees a merchant whose receipts dispute
+          <code>delivered_qty</code>, it can weigh that evidence before paying.
+        </p>
+        <p>
+          The machine-readable capability document lives at
+          <a href="/.well-known/pacioli.json"><span class="mono">/.well-known/pacioli.json</span></a>:
+          protocol version, catalog, live scores, public keys and the exact verification recipe.
+          That is the loop Pacioli closes: <strong>evidence that outlives the transaction, readable
+          by anyone, forgeable by no one.</strong>
+        </p>
+        <div class="hero-actions" style="margin-top: 24px; margin-bottom: 0;">
+          <a class="btn btn-primary" href="/.well-known/pacioli.json">Open the manifest <span class="arr">→</span></a>
+          <a class="btn btn-outline" href="verify.html">Verify a receipt</a>
+        </div>
+      </section>
 
-    <div class="chapter">
-      <h2><span class="chapter-num">03</span>What agents should do with it</h2>
-      <p>
-        Before transacting with an unknown merchant, read <span class="mono">GET /api/state</span>:
-        the trust scores, the public dispute flags, and every receipt are machine-readable evidence.
-        After transacting, a buyer-verifiable outcome is on record — delivered quantity and wallet
-        movement, signed by the buyer. If a future agent sees a merchant whose receipts dispute
-        <span class="mono">delivered_qty</span>, it can weigh that evidence before paying. That is
-        the loop Pacioli closes: <strong>evidence that outlives the transaction, readable by anyone,
-        forgeable by no one.</strong>
-      </p>
     </div>
-
-  </section>
+  </div>
 
 </main>
 
 <footer class="site-footer">
   <div class="container">
     <div class="footer-grid">
-      <div>
-        <h4>Pacioli</h4>
+      <div class="footer-brand">
+        <a class="brand" href="index.html" aria-label="Pacioli home">
+          <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="7" stroke="rgba(255,255,255,.22)"/>
+            <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
+          </svg>
+          <span class="brand-name">Pacioli</span>
+        </a>
         <p>Double-entry receipts for software agents. Named after Luca Pacioli, who codified double-entry bookkeeping in 1494.</p>
+        <div class="footer-status" id="footer-status"><span class="live-dot"></span> live ledger</div>
       </div>
       <div>
         <h4>Explore</h4>
@@ -144,22 +255,24 @@ curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
       <div>
         <h4>Reference</h4>
         <ul>
-          <li><a href="https://github.com/onchaindc/pacioli">GitHub — onchaindc/pacioli</a></li>
-          <li><a href="https://pacioli-rosy.vercel.app/api/state">GET /api/state</a></li>
-          <li>MIT license</li>
-          <li>Built for the Open Agentic Web Challenge</li>
+          <li><a href="https://github.com/onchaindc/pacioli">GitHub repository</a></li>
+          <li><a href="/api/state">GET /api/state</a></li>
+          <li><a href="/.well-known/pacioli.json">Agent manifest</a></li>
+          <li>MIT licensed</li>
         </ul>
       </div>
     </div>
     <div class="footer-base">
-      <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
-      <span class="mono dim tiny" id="ledger-meta"></span>
-      <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
+      <span>© 2026 Pacioli — two signatures, one story.</span>
+      <span class="mono" id="ledger-meta"></span>
+      <span>ECDSA P-256 · canonical JSON · WebCrypto</span>
     </div>
   </div>
+  <div class="footer-wordmark" aria-hidden="true">PAC IOLI</div>
 </footer>
 
 <div id="toast" hidden></div>
 <script src="/site.js"></script>
+<script src="/api.js"></script>
 </body>
 </html>

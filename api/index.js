@@ -1,14 +1,15 @@
 // ============================================================
 //  Pacioli — double-entry receipts for software agents
 //  One zero-dependency serverless function:
-//  Ed25519 signing · reconciliation · confirmation gate ·
-//  rollback · dishonest-merchant simulation · public disputes.
+//  ECDSA P-256 signing (WebCrypto-verifiable in any browser) ·
+//  reconciliation · confirmation gate · rollback ·
+//  dishonest-merchant simulation · public disputes.
 // ============================================================
 const crypto = require('crypto');
 
 // ---------- identities & signing ----------
 function makeIdentity(id, role) {
-  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
   return { id, role, publicKey, privateKey };
 }
 function keyHex(idn) {
@@ -25,7 +26,7 @@ function canon(value) {
   if (value === null || typeof value === 'boolean') return JSON.stringify(value);
   if (typeof value === 'number') {
     if (!Number.isInteger(value)) {
-      throw new TypeError('PACIOLI canonical JSON: floats are forbidden (money and quantities are integers)');
+      throw new TypeError('Pacioli canonical JSON: floats are forbidden (money and quantities are integers)');
     }
     return String(value);
   }
@@ -38,17 +39,45 @@ function canon(value) {
       .map(k => JSON.stringify(k) + ':' + canon(value[k]))
       .join(',') + '}';
   }
-  throw new TypeError('PACIOLI canonical JSON: unsupported type ' + typeof value);
+  throw new TypeError('Pacioli canonical JSON: unsupported type ' + typeof value);
 }
 const payloadOf = (claim) => Buffer.from(canon(claim), 'utf8');
 
+// Node signs/verifies ECDSA in ASN.1 DER; WebCrypto in the browser expects the raw
+// fixed-width r||s form. Receipts store the RAW 64-byte signature so any browser can
+// re-verify them directly with crypto.subtle — no library, no trust in this server.
+function derToRaw(der) {
+  let i = 2; // skip SEQUENCE tag + length (P-256 signatures are always short-form)
+  const readInt = () => {
+    const len = der[i + 1];
+    const v = der.subarray(i + 2, i + 2 + len);
+    i += 2 + len;
+    let st = 0; while (st < v.length && v[st] === 0) st++;
+    const out = Buffer.alloc(32);
+    v.subarray(st).copy(out, 32 - (v.length - st));
+    return out;
+  };
+  return Buffer.concat([readInt(), readInt()]);
+}
+function rawToDer(raw) {
+  const trim = (b) => {
+    let s = 0; while (s < b.length && b[s] === 0) s++;
+    b = b.subarray(s);
+    return b[0] & 0x80 ? Buffer.concat([Buffer.from([0]), b]) : b;
+  };
+  const r = trim(raw.subarray(0, 32)), s = trim(raw.subarray(32, 64));
+  const body = Buffer.concat([Buffer.from([0x02, r.length]), r, Buffer.from([0x02, s.length]), s]);
+  return Buffer.concat([Buffer.from([0x30, body.length]), body]);
+}
 function signClaim(idn, claim) {
-  return crypto.sign(null, payloadOf(claim), idn.privateKey).toString('hex');
+  return derToRaw(crypto.sign('sha256', payloadOf(claim), idn.privateKey)).toString('hex');
 }
 function verifyClaim(publicKeyHex, claim, sigHex) {
   try {
     const key = crypto.createPublicKey({ key: Buffer.from(publicKeyHex, 'hex'), type: 'spki', format: 'der' });
-    return crypto.verify(null, payloadOf(claim), key, Buffer.from(sigHex, 'hex'));
+    const raw = Buffer.from(sigHex, 'hex');
+    if (raw.length !== 64) return false;
+    return crypto.verify('sha256', payloadOf(claim), key, rawToDer(raw));
   } catch (e) {
     return false;
   }
@@ -260,7 +289,7 @@ function scoreFor(short) {
 function snapshot() {
   const keys = {};
   for (const [k, idn] of Object.entries(state.identities)) {
-    keys[k] = { id: idn.id, role: idn.role, public_key: keyHex(idn), fingerprint: fingerprint(idn) };
+    keys[k] = { id: idn.id, role: idn.role, algorithm: 'ECDSA P-256', public_key: keyHex(idn), fingerprint: fingerprint(idn) };
   }
   const receipts = state.receipts.map(r => ({
     ...r,

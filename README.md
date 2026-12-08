@@ -23,7 +23,7 @@ record: two independent parties attesting to the same transaction, each unable t
 the other's signature.
 
 Pacioli demonstrates that this needs nothing more exotic than ordinary web technology:
-HTTPS, JSON, Ed25519, and a public API. No blockchain, no custom wallet, no plugin.
+HTTPS, JSON, ECDSA signatures, and a public API. No blockchain, no custom wallet, no plugin.
 
 ## How it works
 
@@ -32,12 +32,12 @@ HTTPS, JSON, Ed25519, and a public API. No blockchain, no custom wallet, no plug
    the signature — this is what makes "both sides signed the same thing" meaningful.
 2. **Two signatures.** The buyer agent signs a claim containing what it requested *and*
    what it observed (buyer-verifiable outcomes: delivered quantity, wallet movement). The
-   merchant signs what it claims it served. Both are Ed25519 signatures over the canonical
-   form.
+   merchant signs what it claims it served. Both are ECDSA P-256 signatures over the
+   canonical form, stored raw (64-byte r||s) so any browser can verify them with WebCrypto.
 3. **Reconciliation.** The server compares the outcome fields both sides assert. Agreement
    marks the receipt `reconciled`; disagreement marks it `disputed` and attaches the exact
    field-level differences to the receipt, permanently.
-4. **Public keys.** Every signing identity publishes its Ed25519 public key on the page and
+4. **Public keys.** Every signing identity publishes its ECDSA public key on the site and
    via `GET /api/state`. Any receipt can be re-verified offline, forever.
 5. **Reversibility classes.** Every order is either `compensable` (a 10-minute undo window;
    rollback is recorded as a second double-signed compensation receipt bound to the original)
@@ -94,9 +94,23 @@ const canon = v => {
 const base = 'https://pacioli-rosy.vercel.app';
 const s = await (await fetch(`${base}/api/state`)).json();
 const r = s.receipts.at(-1);
+
+// receipts store raw 64-byte r||s signatures (browser-friendly); Node wants DER
+const derInt = b => {
+  let i = 0; while (i < b.length && b[i] === 0) i++;
+  b = b.subarray(i);
+  if (b[0] & 0x80) b = Buffer.concat([Buffer.from([0]), b]);
+  return b;
+};
+const rawToDer = raw => {
+  const rr = derInt(raw.subarray(0, 32)), ss = derInt(raw.subarray(32, 64));
+  const body = Buffer.concat([Buffer.from([2, rr.length]), rr, Buffer.from([2, ss.length]), ss]);
+  return Buffer.concat([Buffer.from([0x30, body.length]), body]);
+};
+
 const key = hex => crypto.createPublicKey({ key: Buffer.from(hex, 'hex'), type: 'spki', format: 'der' });
 const verify = (pub, claim, sig) =>
-  crypto.verify(null, Buffer.from(canon(claim), 'utf8'), key(pub), Buffer.from(sig, 'hex'));
+  crypto.verify('sha256', Buffer.from(canon(claim), 'utf8'), key(pub), rawToDer(Buffer.from(sig, 'hex')));
 
 console.log(r.action_id, r.status, {
   agentOk: verify(s.keys.agent.public_key, r.agent_claim, r.agent_sig),
@@ -124,7 +138,8 @@ re-verification of every receipt.
 ```
 api/index.js    the entire protocol — one zero-dependency serverless function
 server.js       local dev server (same handler, same routes)
-web/            the public dashboard (static HTML/CSS/JS)
+web/            the site: home, how-it-works, guided demo, live ledger, in-browser
+                verifier (WebCrypto), API docs — six static pages, shared design system
 smoke.js        end-to-end test suite
 vercel.json     route table
 ```

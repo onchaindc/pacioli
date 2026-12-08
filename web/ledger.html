@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The live Pacioli ledger: every receipt with both signatures, both claims compared field by field, trust scores, and all published public keys.">
+<title>Live ledger — Pacioli</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6b4f'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="index.html">Pacioli</a>
+    <nav class="site-nav">
+      <a href="how.html">How it works</a>
+      <a href="demo.html">Demo</a>
+      <a href="ledger.html">Ledger</a>
+      <a href="verify.html">Verify</a>
+      <a href="api.html">API</a>
+    </nav>
+    <a class="header-cta" href="demo.html">Run the demo</a>
+  </div>
+</header>
+
+<div class="dispute-banner" id="banner" hidden></div>
+
+<main>
+
+  <section class="page-head container">
+    <p class="kicker">Live ledger</p>
+    <h1>Every receipt. Both signatures. Both stories, compared.</h1>
+    <p class="lede">
+      Nothing is ever deleted or rewritten — undoing an order appends a compensation receipt.
+      A dispute is two <em>valid</em> signatures telling two different stories; the exact field
+      that differs is attached in public. Re-verify any of it yourself on the
+      <a href="verify.html">verify page</a>.
+    </p>
+  </section>
+
+  <section class="container" style="padding-top: 20px;">
+    <div class="party-grid">
+      <article class="card">
+        <p class="card-label">Buyer agent</p>
+        <h3 class="party-name">Your agent</h3>
+        <p class="balance"><span class="mono" id="wallet">$100</span><span class="balance-note">available</span></p>
+        <p class="mono dim tiny" id="fp-agent"></p>
+      </article>
+      <article class="card" id="card-honest">
+        <p class="card-label">Merchant · baseline</p>
+        <h3 class="party-name">Meridian Supply</h3>
+        <p class="score-wrap"><span class="score mono" id="score-honest">100</span><span class="score-max">/100</span></p>
+        <p class="counts" id="counts-honest">No receipts yet</p>
+        <span class="pill pill-dispute" id="flag-honest" hidden>Under dispute</span>
+        <p class="mono dim tiny" id="fp-honest"></p>
+      </article>
+      <article class="card" id="card-villain">
+        <p class="card-label">Merchant · simulation</p>
+        <h3 class="party-name">Cobalt Digital</h3>
+        <p class="score-wrap"><span class="score mono" id="score-villain">100</span><span class="score-max">/100</span></p>
+        <p class="counts" id="counts-villain">No receipts yet</p>
+        <span class="pill pill-sim" id="sim-villain" hidden>Acting dishonestly</span>
+        <span class="pill pill-dispute" id="flag-villain" hidden>Under dispute</span>
+        <p class="mono dim tiny" id="fp-villain"></p>
+      </article>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Receipt</th><th>Merchant</th><th>Order</th>
+            <th>Agent observed</th><th>Merchant reported</th><th>Status</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="receipts-body"></tbody>
+      </table>
+    </div>
+    <p class="empty-note" id="ledger-empty">The ledger is empty — place an order on the <a href="demo.html">demo page</a>.</p>
+
+    <p class="section-title" style="margin-top: 36px;">Published public keys</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Identity</th><th>Role</th><th>Algorithm</th><th>Fingerprint</th><th>Public key</th></tr>
+        </thead>
+        <tbody id="keys-body"></tbody>
+      </table>
+    </div>
+    <p class="note">Verify a receipt against these keys in your own browser — <a href="verify.html">verify.pacioli</a> does it with WebCrypto, no server trust involved.</p>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <h4>Pacioli</h4>
+        <p>Double-entry receipts for software agents. Named after Luca Pacioli, who codified double-entry bookkeeping in 1494.</p>
+      </div>
+      <div>
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="how.html">How it works</a></li>
+          <li><a href="demo.html">Guided demo</a></li>
+          <li><a href="verify.html">Verify a receipt</a></li>
+          <li><a href="api.html">API</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Reference</h4>
+        <ul>
+          <li><a href="https://github.com/onchaindc/pacioli">GitHub — onchaindc/pacioli</a></li>
+          <li><a href="https://pacioli-rosy.vercel.app/api/state">GET /api/state</a></li>
+          <li>MIT license</li>
+          <li>Built for the Open Agentic Web Challenge</li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-base">
+      <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
+      <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
+    </div>
+  </div>
+</footer>
+
+<div id="toast" hidden></div>
+<script src="/site.js"></script>
+<script src="/ledger.js"></script>
+</body>
+</html>

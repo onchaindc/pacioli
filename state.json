@@ -54,9 +54,62 @@
       },
       "site_sig": "6491331472169f8a850f6328f3364ae654ce787243643bfeee1b9416c38de8c5832514d5d53794ea9b4db6d6cd4a8a8ae2182c12749527c8730620c16e618463",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0002",
+      "site": "villain",
+      "site_id": "site://cobalt-digital",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T14:14:46.931Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 1,
+        "price": 9
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0002",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T14:14:46.931Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 9
+        }
+      },
+      "agent_sig": "bc00aeaa98cdc4b68443665edfb53075c9a8e6795aafad9209e378f804cfde2d518e41222bfeed8ab6f1e874a96776e19ea7e8ec309e4100e57f3e1e8608eb98",
+      "site_claim": {
+        "action_id": "act_0002",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T14:14:46.931Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "ec4a2388b734e1d1676c16bbc3c2669ad0edb043acd9c913006ff889ed54efa3fd483d9ae8d429e0a43c770a9d4e3af44e2e2951c0d17f75a6af52cbf7eaf649",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 1,
-  "wallet": 76
+  "seq": 2,
+  "wallet": 67
 }

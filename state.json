@@ -160,9 +160,62 @@
       },
       "site_sig": "61f8deb729a772dc193d3bed667dbb16e1408bfb5e43afcaec2055ecbff6e7903e64b19ba3c4760687e42935fb298cb2caefa01d083be36310ac1cbe25c3ca09",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0004",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T02:26:46.937Z",
+      "action": "order",
+      "params": {
+        "item": "monitor-stand",
+        "qty": 1,
+        "price": 24
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0004",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:26:46.937Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 24
+        }
+      },
+      "agent_sig": "f1f7661c6b00c552a613e0f9a1ca85059bd426f80048264867b94a34e1bd8ec14b864caa73fc27c239502a10eed5f09923023a1d5acecf67538d3eb742b7cf08",
+      "site_claim": {
+        "action_id": "act_0004",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:26:46.937Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "ac83dd1f94a4d731cf73f72a82cb1e5da86fb4efc83e0dd3a2ea57e2e3d743d0b0601e0f7a303679d128341cd348f626ae0846aa3e62aacb667511b180879ace",
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 3,
-  "wallet": 55
+  "seq": 4,
+  "wallet": 31
 }

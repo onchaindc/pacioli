@@ -378,8 +378,9 @@
   ],
   "flipped": true,
   "seq": 6,
-  "wallet": 46,
+  "wallet": 55,
   "credits": {
-    "act_0001-77a1:cancel": 18
+    "act_0001-77a1:cancel": 18,
+    "act_0006-ed76:refund": 9
   }
 }

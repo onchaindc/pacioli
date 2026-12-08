@@ -1,139 +1,159 @@
-# PACIOLI
+# Pacioli
 
-**Double-entry bookkeeping for the agentic web.**
+**Double-entry receipts for software agents.**
 
-Named after Luca Pacioli, the monk who codified double-entry bookkeeping in 1494 —
-the ledger that made trust in commerce computable. PACIOLI does the same for the
-agentic web: every action an agent takes on a site produces **two signatures**, and
-trust is computed from the pairs that reconcile.
+When an AI agent transacts with a website, both sides independently sign a receipt
+describing what happened — what was requested, what was delivered, what left the wallet.
+Matching signatures reconcile the transaction. Mismatched ones become a public,
+cryptographically verifiable dispute, and the merchant's trust score falls.
 
-## The idea in 30 seconds
+**Live demo:** <https://pacioli-rosy.vercel.app> · **API:** `GET /api/state` (CORS: `*`)
 
-- When an agent acts on a site, **both sides sign a receipt**: the agent signs what it
-  requested and observed; the site signs what it served.
-- A trust score only counts **reconciled pairs** — two valid signatures asserting the
-  same outcome.
-- When the two signatures tell different stories, the receipt is not quietly dropped.
-  It becomes a **public dispute flag**, and the site's score drops live.
-- Every action is declared either **compensable** (undo window, rollback button,
-  double-signed compensation pair) or **irreversible** (the agent's pre-flight refuses
-  and asks a human first: "no undo window").
+Named after Luca Pacioli, the friar who codified double-entry bookkeeping in 1494.
+Double entry made commerce auditable by forcing every transaction to be recorded from
+two perspectives. Pacioli applies the same discipline to agent commerce: every action
+produces two signatures, and trust is computed from the pairs that agree.
 
-## The honest limitation (stated openly)
+## Why
 
-Matching signatures prove **consistency**, not truth. If the agent and the site both
-lie the same way, the receipts reconcile.
+An agent buying from a site it does not control has a trust problem that ratings do not
+solve. Star ratings are centralized, unauditable, and easy to farm; an agent cannot
+inspect them as evidence. What an agent — or any third party — can inspect is a signed
+record: two independent parties attesting to the same transaction, each unable to forge
+the other's signature.
 
-That is why the agent also signs **buyer-verifiable outcomes** — what actually arrived
-in the parcel, what actually landed in the wallet. In this demo the agent verifies
-delivery quantity and wallet credits directly, which is exactly the asymmetry that
-catches the villain.
+Pacioli demonstrates that this needs nothing more exotic than ordinary web technology:
+HTTPS, JSON, Ed25519, and a public API. No blockchain, no custom wallet, no plugin.
 
-## Run it
+## How it works
 
-Zero dependencies. Node 18+.
+1. **Canonical JSON.** Claims are serialized with recursively sorted keys, integers only,
+   undefined dropped. Any party can re-serialize a claim in any key order and still verify
+   the signature — this is what makes "both sides signed the same thing" meaningful.
+2. **Two signatures.** The buyer agent signs a claim containing what it requested *and*
+   what it observed (buyer-verifiable outcomes: delivered quantity, wallet movement). The
+   merchant signs what it claims it served. Both are Ed25519 signatures over the canonical
+   form.
+3. **Reconciliation.** The server compares the outcome fields both sides assert. Agreement
+   marks the receipt `reconciled`; disagreement marks it `disputed` and attaches the exact
+   field-level differences to the receipt, permanently.
+4. **Public keys.** Every signing identity publishes its Ed25519 public key on the page and
+   via `GET /api/state`. Any receipt can be re-verified offline, forever.
+5. **Reversibility classes.** Every order is either `compensable` (a 10-minute undo window;
+   rollback is recorded as a second double-signed compensation receipt bound to the original)
+   or `irreversible` (settles instantly; the agent refuses to sign until a human explicitly
+   confirms, via `confirm: true`).
 
-```bash
-node server.js     # dashboard + API  →  http://localhost:3000
-node smoke.js      # runs the full demo flow and asserts every outcome
-```
+## Try the live demo
 
-Or deploy: import this repo into Vercel (Framework Preset: **Other**, Output
-Directory: **web**, no build command, no install command, no environment variables).
-
-## The 90-second demo
-
-1. **Buy from both shops.** Both scores climb; every receipt reconciles
-   (two valid Ed25519 signatures, same story).
-2. **Attempt an instant-settle purchase.** The agent's pre-flight refuses:
-   "NO UNDO WINDOW" — a human must confirm. Confirm it: the receipt is signed
-   permanent and no rollback button ever exists for it.
-3. **Flip the villain.** The next order ships short. The next "refund" never lands —
-   the site signs "credited", but the agent's wallet check says otherwise.
-   Two valid signatures, two different stories → **DISPUTED** → public flag,
-   live score drop.
-4. **Roll back a compensable order.** Status flips to `rolled_back` with a
-   double-signed compensation pair.
-
-## What judges can verify
-
-Every receipt is Ed25519 double-signed over **canonical JSON** (keys sorted
-recursively, integers only) — so any third party can re-serialize a claim in any
-key order and still verify the signature. Public keys are shown on the dashboard and
-served at `/api/state`. Verify any receipt offline:
-
-```bash
-node -e '
-const crypto = require("crypto");
-const st = JSON.parse(require("child_process")
-  .execSync("curl -s https://YOUR-APP.vercel.app/api/state").toString());
-const r = st.receipts[0];
-const key = crypto.createPublicKey({
-  key: Buffer.from(st.keys.agent.public_key, "hex"), type: "spki", format: "der" });
-const ok = crypto.verify(null,
-  Buffer.from(JSON.stringify(r.agent_claim)), key, Buffer.from(r.agent_sig, "hex"));
-console.log("agent signature verifies:", ok);
-'
-```
-
-## Receipt schema
-
-```json
-{
-  "action_id": "act_0001",
-  "site": "honest",
-  "site_id": "site://honest-shop",
-  "agent_id": "agent://demo-buyer",
-  "timestamp": "2026-01-05T12:00:00.000Z",
-  "action": "order",
-  "params": { "item": "neural-ink-pen", "qty": 2, "price": 18 },
-  "reversibility": "compensable | irreversible",
-  "agent_claim": { "params": { "...": "what the agent requested" }, "observed": { "...": "what the agent verified" } },
-  "agent_sig": "ed25519 hex",
-  "site_claim": { "params": { "...": "what the site agreed to" }, "responded": { "...": "what the site asserts it served" } },
-  "site_sig": "ed25519 hex",
-  "status": "reconciled | disputed | rolled_back",
-  "dispute": [{ "field": "delivered_qty", "agent": 0, "site": 1 }]
-}
-```
-
-## Architecture
-
-```
-web/index.html + app.js + style.css   dashboard (static, no build step)
-api/index.js                          one serverless function:
-                                      identities, Ed25519 signing, reconciliation,
-                                      pre-flight refusal, rollback, villain flip
-server.js                             local dev server (same handler, zero deps)
-smoke.js                              end-to-end assertions
-vercel.json                           route /api/* into the single function
-```
-
-State is in-memory per server instance — a cold start resets the ledger (open the
-dashboard and replay the demo in two minutes, or press Reset demo). The upgrade path
-to persistent storage is ~20 lines: Vercel KV or Upstash Redis.
+1. **Place order** against Meridian Supply — the receipt reconciles, both signatures valid.
+2. **Simulate dishonest merchant**, then order from Cobalt Digital — it ships short. The
+   receipt turns up `disputed`, a public banner appears, and Cobalt's trust score falls.
+   Request a refund: Cobalt signs "refund issued" while the wallet never moves — another
+   public dispute.
+3. **Place instant order** — the agent pauses and asks for explicit confirmation, because
+   the resulting receipt can never be undone.
+4. **Roll back** any reversible order inside the undo window — the compensation receipt is
+   itself double-signed.
 
 ## API
 
-| Route | Method | Body | Effect |
-| --- | --- | --- | --- |
-| `/api/state` | GET | — | full snapshot: keys, scores, receipts |
-| `/api/buy` | POST | `{site, item, qty, irreversible?, confirm?}` | order + outcome verification; refusal screen if irreversible and unconfirmed |
-| `/api/refund` | POST | `{action_id}` | refund an order; agent checks the wallet |
-| `/api/cancel` | POST | `{action_id}` | roll back a compensable order inside the window |
-| `/api/flip` | POST | — | toggle the villain between honest and lying |
-| `/api/reset` | POST | — | fresh ledger, fresh keys |
+| Method & path | Body | Returns |
+| --- | --- | --- |
+| `GET /api/state` | — | Full snapshot: wallet, published keys, trust scores, every receipt |
+| `POST /api/buy` | `{ site, item, qty, irreversible?, confirm? }` | A receipt — or a refusal awaiting explicit confirmation |
+| `POST /api/refund` | `{ action_id }` | A refund receipt, signed by both parties |
+| `POST /api/cancel` | `{ action_id }` | Rollback within the undo window, as a double-signed compensation receipt |
+| `POST /api/flip` | — | Toggles the simulated dishonest merchant |
+| `POST /api/reset` | — | Fresh ledger and new key pairs |
 
-## Why this fits the Open Agentic Web Challenge
+`site` is `honest` (Meridian Supply) or `villain` (Cobalt Digital); the short keys are the
+stable API identifiers, the display names live in the interface. The catalog is
+`usb-c-cable` ($9), `monitor-stand` ($24), `webcam` ($12).
 
-- **Real actions**: orders, refunds, cancellations — not mock UI, signed artifacts.
-- **Consent**: irreversible actions require explicit human confirmation (refusal screen).
-- **Trust**: scores computed only from reconciled double-signed pairs; disputes are public.
-- **Reversibility**: compensable vs irreversible is a first-class field on every receipt.
+## Verify a receipt offline
+
+Zero dependencies, Node 18+:
+
+```js
+// verify.mjs — verifies the most recent receipt against the published keys
+import crypto from 'node:crypto';
+
+const canon = v => {
+  if (v === null || typeof v === 'boolean') return JSON.stringify(v);
+  if (typeof v === 'number') {
+    if (!Number.isInteger(v)) throw new TypeError('floats are forbidden');
+    return String(v);
+  }
+  if (typeof v === 'string') return JSON.stringify(v);
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
+    .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+};
+
+const base = 'https://pacioli-rosy.vercel.app';
+const s = await (await fetch(`${base}/api/state`)).json();
+const r = s.receipts.at(-1);
+const key = hex => crypto.createPublicKey({ key: Buffer.from(hex, 'hex'), type: 'spki', format: 'der' });
+const verify = (pub, claim, sig) =>
+  crypto.verify(null, Buffer.from(canon(claim), 'utf8'), key(pub), Buffer.from(sig, 'hex'));
+
+console.log(r.action_id, r.status, {
+  agentOk: verify(s.keys.agent.public_key, r.agent_claim, r.agent_sig),
+  siteOk: verify(s.keys[r.site].public_key, r.site_claim, r.site_sig),
+});
+```
+
+A dispute is not a failed signature: `agentOk` and `siteOk` are both `true` even when the
+receipt is disputed. The two signatures are valid — they simply describe different worlds.
+
+## End-to-end tests
+
+```bash
+node smoke.js                        # against localhost:3000
+node smoke.js https://pacioli-rosy.vercel.app   # against the live deployment
+```
+
+13 checks cover the full protocol lifecycle: reconciliation, refusal of unconfirmed
+irreversible orders, the disputed order, the lying refund, rollback and the
+no-double-compensation rule, wallet arithmetic, trust scores, public flags, and offline
+re-verification of every receipt.
+
+## Repository layout
+
+```
+api/index.js    the entire protocol — one zero-dependency serverless function
+server.js       local dev server (same handler, same routes)
+web/            the public dashboard (static HTML/CSS/JS)
+smoke.js        end-to-end test suite
+vercel.json     route table
+```
+
+## Deployment
+
+Zero-config on Vercel: framework preset *Other*, build command empty, output directory
+`web`. The `api/` directory is picked up as a serverless function automatically. Every
+push to `main` redeploys.
+
+## Honest limitations
+
+- **Consistency, not truth.** Matching signatures prove the two sides tell the same story,
+  not that the story is true. If agent and merchant collude, receipts reconcile — that is
+  why the agent also signs buyer-verifiable outcomes (what arrived, what left the wallet),
+  which the merchant cannot forge.
+- **In-memory state.** The demo ledger lives in the serverless function's memory. A cold
+  start produces a fresh ledger and new keys; very light traffic usually stays on one warm
+  instance, but the demo makes no durability promises.
+- **The dishonest merchant is a simulation**, triggered by an explicit toggle — the point
+  is to show that the protocol catches the lie, not to model real attackers.
 
 ## Roadmap
 
-- persistent ledger (Vercel KV / Upstash)
-- agent SDK: `pac.sign(receipt)` / `pac.verify(keys)`
-- third-party auditor role (verify-only keys)
-- M-of-N escrow for high-value irreversible actions
+- Durable ledger (SQLite / KV) so state survives cold starts and instances
+- An agent SDK (sign / verify / submit) so third-party agents can publish their own receipts
+- Receipt chains that outlive single sites, so an agent's history travels with it
+- Dispute arbitration hooks for third-party attesters
+
+## License
+
+MIT.

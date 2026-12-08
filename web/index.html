@@ -3,118 +3,221 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PACIOLI — double-entry bookkeeping for the agentic web</title>
-<link rel="icon" href="data:,">
+<meta name="description" content="Pacioli adds double-entry bookkeeping to agent commerce: every transaction produces a receipt signed by both the buyer agent and the merchant. Disagreements become public, verifiable disputes.">
+<title>Pacioli — double-entry receipts for software agents</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d6b4f'/%3E%3Cpath d='M9 10.5h14M9 16h14M9 21.5h9' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body>
+<body id="top">
 
-<header class="top">
-  <div>
-    <div class="brand">PACIOLI</div>
-    <div class="tagline">double-entry bookkeeping for the agentic web</div>
+<header class="site-header">
+  <div class="container header-row">
+    <a class="brand" href="#top">Pacioli</a>
+    <nav class="site-nav">
+      <a href="#how">How it works</a>
+      <a href="#console">Demo</a>
+      <a href="#ledger">Ledger</a>
+      <a href="#verify">Verify</a>
+      <a href="#api">API</a>
+    </nav>
+    <a class="header-repo" href="https://github.com/onchaindc/pacioli">Source</a>
   </div>
-  <div class="banner" id="banner" hidden></div>
 </header>
 
+<div class="dispute-banner" id="banner" hidden></div>
+
 <main>
-  <section class="cards">
-    <article class="card" id="card-agent">
-      <h3>buyer agent</h3>
-      <div class="agent-id mono">agent://demo-buyer</div>
-      <div class="wallet">wallet <span id="wallet" class="mono">—</span></div>
-      <div class="meta">signs what it requested <em>and</em> what it observed</div>
-      <div class="fp mono" id="fp-agent"></div>
-    </article>
 
-    <article class="card shop" id="card-honest">
-      <h3>site://honest-shop</h3>
-      <div class="score"><span id="score-honest" class="mono">100</span><small>/100</small></div>
-      <div class="counts" id="counts-honest">no receipts yet</div>
-      <div class="badge flag" id="flag-honest" hidden>PUBLIC DISPUTE FLAG</div>
-      <div class="fp mono" id="fp-honest"></div>
-    </article>
-
-    <article class="card shop" id="card-villain">
-      <h3>site://villain-shop</h3>
-      <div class="score"><span id="score-villain" class="mono">100</span><small>/100</small></div>
-      <div class="counts" id="counts-villain">no receipts yet</div>
-      <div class="badge lying" id="lying-villain" hidden>villain mode: LYING</div>
-      <div class="badge flag" id="flag-villain" hidden>PUBLIC DISPUTE FLAG</div>
-      <div class="fp mono" id="fp-villain"></div>
-    </article>
+  <section class="hero container" id="how">
+    <p class="eyebrow">A live protocol demonstration</p>
+    <h1>Every transaction, signed by both sides.</h1>
+    <p class="lede">
+      Pacioli applies double-entry bookkeeping to agent commerce. When a software agent buys
+      something from a merchant, both parties independently sign a receipt describing what
+      happened — what was requested, what was delivered, what left the wallet. Matching
+      signatures reconcile the transaction. Mismatched ones become a public dispute and lower
+      the merchant&rsquo;s trust score.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="#console">Run the demo</a>
+      <a class="btn btn-outline" href="https://github.com/onchaindc/pacioli">Read the source</a>
+    </div>
+    <ol class="steps">
+      <li>
+        <span class="step-n">01</span>
+        <h3>Both parties sign</h3>
+        <p>The agent signs what it requested <em>and</em> what it observed. The merchant signs what it claims it served. Ed25519 signatures over canonical JSON.</p>
+      </li>
+      <li>
+        <span class="step-n">02</span>
+        <h3>Agreement reconciles</h3>
+        <p>When both signatures describe the same outcome, the receipt reconciles and the merchant&rsquo;s trust score holds at 100.</p>
+      </li>
+      <li>
+        <span class="step-n">03</span>
+        <h3>Disagreement is public</h3>
+        <p>Two valid signatures telling two different stories is not an error — it is evidence. The receipt is flagged as a dispute that anyone can inspect.</p>
+      </li>
+    </ol>
   </section>
 
-  <section class="panel actions">
-    <label>site
-      <select id="site">
-        <option value="honest">honest-shop</option>
-        <option value="villain">villain-shop</option>
-      </select>
-    </label>
-    <label>item
-      <select id="item">
-        <option value="neural-ink-pen">neural-ink-pen — 9</option>
-        <option value="quiet-clock">quiet-clock — 24</option>
-        <option value="pocket-journal">pocket-journal — 12</option>
-      </select>
-    </label>
-    <label>qty
-      <select id="qty">
-        <option>1</option><option>2</option><option>3</option>
-      </select>
-    </label>
-    <button id="buy">Buy (compensable)</button>
-    <button id="irrev" class="danger">Attempt instant-settle (irreversible)</button>
-    <button id="flip" class="evil">Flip the villain</button>
-    <button id="reset" class="ghost">Reset demo</button>
-  </section>
+  <section class="section container" id="console">
+    <div class="section-head">
+      <h2><span class="section-num">1</span> Demo console</h2>
+      <p>Place real orders against the live protocol. Each one produces a double-signed receipt in the ledger below.</p>
+    </div>
 
-  <div class="modal-overlay" id="refusal-overlay" hidden>
-    <div class="modal">
-      <h2>PRE-FLIGHT REFUSAL</h2>
-      <p id="refusal-warning"></p>
-      <pre class="mono" id="refusal-preview"></pre>
-      <div class="row">
-        <button id="refusal-proceed" class="danger">Proceed anyway — sign it</button>
-        <button id="refusal-cancel">Cancel — keep the undo window</button>
+    <div class="party-grid">
+      <article class="card">
+        <p class="card-label">Buyer agent</p>
+        <h3 class="party-name">Your agent</h3>
+        <p class="balance"><span class="mono" id="wallet">$100</span><span class="balance-note">available</span></p>
+        <p class="mono dim tiny" id="fp-agent"></p>
+      </article>
+
+      <article class="card" id="card-honest">
+        <p class="card-label">Merchant · baseline</p>
+        <h3 class="party-name">Meridian Supply</h3>
+        <p class="score-wrap"><span class="score mono" id="score-honest">100</span><span class="score-max">/100</span></p>
+        <p class="counts" id="counts-honest">No receipts yet</p>
+        <span class="pill pill-dispute" id="flag-honest" hidden>Under dispute</span>
+        <p class="mono dim tiny" id="fp-honest"></p>
+      </article>
+
+      <article class="card" id="card-villain">
+        <p class="card-label">Merchant · simulation</p>
+        <h3 class="party-name">Cobalt Digital</h3>
+        <p class="score-wrap"><span class="score mono" id="score-villain">100</span><span class="score-max">/100</span></p>
+        <p class="counts" id="counts-villain">No receipts yet</p>
+        <span class="pill pill-sim" id="sim-villain" hidden>Acting dishonestly</span>
+        <span class="pill pill-dispute" id="flag-villain" hidden>Under dispute</span>
+        <p class="mono dim tiny" id="fp-villain"></p>
+      </article>
+    </div>
+
+    <div class="panel order-panel">
+      <div class="order-form">
+        <label>Merchant
+          <select id="site">
+            <option value="honest">Meridian Supply</option>
+            <option value="villain">Cobalt Digital</option>
+          </select>
+        </label>
+        <label>Item
+          <select id="item">
+            <option value="usb-c-cable">USB-C cable — $9</option>
+            <option value="monitor-stand">Monitor stand — $24</option>
+            <option value="webcam">Webcam — $12</option>
+          </select>
+        </label>
+        <label>Quantity
+          <select id="qty">
+            <option>1</option><option>2</option><option>3</option>
+          </select>
+        </label>
+        <div class="order-buttons">
+          <button class="btn btn-primary" id="buy">Place order</button>
+          <button class="btn btn-outline" id="irrev">Place instant order</button>
+        </div>
+      </div>
+      <div class="order-foot">
+        <p><strong>Place order</strong> keeps a 10-minute undo window — it can be rolled back with a double-signed
+        compensation receipt. <strong>Place instant order</strong> settles immediately and cannot be undone; the
+        agent asks for explicit confirmation first.</p>
+        <div class="sim-row">
+          <button class="btn btn-outline-danger" id="flip">Simulate dishonest merchant</button>
+          <button class="btn btn-ghost" id="reset">Reset demo</button>
+        </div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <section class="panel">
-    <h2>Ledger — every action carries two signatures</h2>
-    <p class="note">A green <span class="sig ok">sig ok</span> means the signature verifies against that party's public key.
-    A dispute is not a bad signature — it is two valid signatures telling two different stories.</p>
-    <div class="table-wrap">
-      <table>
+  <section class="section container" id="ledger">
+    <div class="section-head">
+      <h2><span class="section-num">2</span> Ledger</h2>
+      <p>Every receipt carries two signatures. <span class="sig ok">signature valid</span> means the signature
+      verifies against that party&rsquo;s published key below — so a dispute is two <em>valid</em> signatures telling
+      two different stories, not a broken signature.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="ledger-table">
         <thead>
           <tr>
-            <th>action</th><th>site</th><th>params</th>
-            <th>agent claim (signed)</th><th>site claim (signed)</th>
-            <th>status</th><th></th>
+            <th>Receipt</th><th>Merchant</th><th>Order</th>
+            <th>Agent observed</th><th>Merchant reported</th><th>Status</th><th></th>
           </tr>
         </thead>
         <tbody id="receipts-body"></tbody>
       </table>
     </div>
+    <p class="empty-note" id="ledger-empty">No receipts yet — place an order in the console above.</p>
   </section>
 
-  <section class="panel">
-    <h2>Public keys — verify every receipt yourself</h2>
-    <div id="keys"></div>
-    <p class="note">Ed25519. Any receipt in the ledger can be verified offline with these keys — see README for a 10-line snippet.</p>
+  <section class="section container" id="verify">
+    <div class="section-head">
+      <h2><span class="section-num">3</span> Verify it yourself</h2>
+      <p>Every signing key is published here. Any receipt in the ledger can be re-verified offline — no account,
+      no API key, and no trust in this server required.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="keys-table">
+        <thead>
+          <tr><th>Identity</th><th>Role</th><th>Algorithm</th><th>Fingerprint</th><th>Public key</th></tr>
+        </thead>
+        <tbody id="keys-body"></tbody>
+      </table>
+    </div>
+    <pre class="code">curl -s https://pacioli-rosy.vercel.app/api/state | jq '.receipts[0] | {status, agent_sig_ok, site_sig_ok}'</pre>
+    <p class="note">A complete canonical-JSON + Ed25519 verification snippet (Node, zero dependencies) is in the README.</p>
   </section>
 
-  <p class="guardrail">
-    Honest limitation, stated openly: matching signatures prove <b>consistency</b>, not truth.
-    If the agent and the site both lie the same way, the receipts reconcile. That is why the agent
-    also signs <b>buyer-verifiable outcomes</b> — what actually arrived in the parcel, what actually
-    landed in the wallet.
-  </p>
+  <section class="section container" id="api">
+    <div class="section-head">
+      <h2><span class="section-num">4</span> API</h2>
+      <p>The ledger is a public HTTP API with CORS open to all origins. Software agents are first-class clients of this page.</p>
+    </div>
+    <div class="table-scroll">
+      <table class="api-table">
+        <thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">GET /api/state</td><td>—</td><td>Full snapshot: wallet, published keys, trust scores, every receipt</td></tr>
+          <tr><td class="mono">POST /api/buy</td><td class="mono small">{ site, item, qty, irreversible?, confirm? }</td><td>A receipt — or a refusal awaiting explicit confirmation for instant orders</td></tr>
+          <tr><td class="mono">POST /api/refund</td><td class="mono small">{ action_id }</td><td>A refund receipt, signed by both parties</td></tr>
+          <tr><td class="mono">POST /api/cancel</td><td class="mono small">{ action_id }</td><td>Rollback within the undo window, recorded as a double-signed compensation receipt</td></tr>
+          <tr><td class="mono">POST /api/flip</td><td>—</td><td>Toggles the simulated dishonest merchant</td></tr>
+          <tr><td class="mono">POST /api/reset</td><td>—</td><td>Fresh ledger and new key pairs</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="honest-note container">
+    <h2>An honest limitation</h2>
+    <p>Matching signatures prove consistency, not truth. If the agent and the merchant lie in exactly the same way,
+    the receipts reconcile — no protocol can prevent collusion by itself. That is why the agent also signs
+    <strong>buyer-verifiable outcomes</strong>: what actually arrived, and what actually left the wallet. The merchant
+    cannot forge the agent&rsquo;s half of the receipt, and the agent cannot forge the merchant&rsquo;s.</p>
+  </section>
 </main>
 
-<footer>PACIOLI · built for the Open Agentic Web Challenge · zero dependencies · Ed25519</footer>
+<footer class="site-footer">
+  <div class="container footer-row">
+    <span>Pacioli — double-entry receipts for software agents</span>
+    <span><a href="https://github.com/onchaindc/pacioli">GitHub</a> · MIT · built for the Open Agentic Web Challenge</span>
+  </div>
+</footer>
+
+<div class="modal-overlay" id="refusal-overlay" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="refusal-title">
+    <h2 id="refusal-title">Confirm instant order</h2>
+    <p id="refusal-warning" class="modal-text"></p>
+    <pre class="mono modal-preview" id="refusal-preview"></pre>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="refusal-cancel">Cancel</button>
+      <button class="btn btn-danger" id="refusal-proceed">Sign and settle</button>
+    </div>
+  </div>
+</div>
 
 <div id="toast" hidden></div>
 <script src="/app.js"></script>

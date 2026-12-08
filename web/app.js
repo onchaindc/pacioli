@@ -1,9 +1,27 @@
+// Pacioli dashboard. Talks to the same REST API software agents use — see the API
+// section of the page. All protocol logic lives in /api; this file only renders.
 const $ = (s) => document.querySelector(s);
 const esc = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+const MERCHANTS = {
+  honest:  { name: 'Meridian Supply', host: 'site://meridian-supply' },
+  villain: { name: 'Cobalt Digital',  host: 'site://cobalt-digital' },
+};
+const ITEMS = { 'usb-c-cable': 'USB-C cable', 'monitor-stand': 'Monitor stand', 'webcam': 'Webcam' };
+const FIELD_LABELS = {
+  delivered_qty: 'delivered quantity',
+  wallet_credited: 'wallet credit',
+  wallet_debited: 'wallet debit',
+  order_confirmed: 'order confirmation',
+  refund_issued: 'refund issued',
+  settled: 'settlement',
+  action: 'action',
+  params: 'order terms',
+};
+
 let state = null;
 let prevScores = { honest: null, villain: null };
-let pendingIrreversible = null;
+let pendingOrder = null;
 
 async function api(route, body) {
   const opt = body !== undefined
@@ -27,24 +45,28 @@ async function refresh() {
   render();
 }
 
+const merchantName = (short) => (MERCHANTS[short] || {}).name || short;
+const fieldLabel = (f) => FIELD_LABELS[f] || String(f).replace(/_/g, ' ');
+
 function render() {
-  $('#wallet').textContent = state.wallet;
+  $('#wallet').textContent = '$' + state.wallet;
   for (const k of ['honest', 'villain']) {
     const sc = state.scores[k];
     const el = $('#score-' + k);
     el.textContent = sc.score;
     el.classList.toggle('down', prevScores[k] !== null && sc.score < prevScores[k]);
     $('#counts-' + k).textContent = sc.total === 0
-      ? 'no receipts yet'
+      ? 'No receipts yet'
       : sc.reconciled + ' reconciled · ' + sc.disputed + ' disputed · ' + sc.rolled_back + ' rolled back';
     $('#flag-' + k).hidden = !sc.flagged;
     $('#card-' + k).classList.toggle('flagged', sc.flagged);
     prevScores[k] = sc.score;
   }
-  $('#lying-villain').hidden = !state.flipped;
-  $('#fp-agent').textContent = 'key ' + state.keys.agent.fingerprint;
-  $('#fp-honest').textContent = 'key ' + state.keys.honest.fingerprint;
-  $('#fp-villain').textContent = 'key ' + state.keys.villain.fingerprint;
+  $('#sim-villain').hidden = !state.flipped;
+  $('#flip').textContent = state.flipped ? 'Restore honest behavior' : 'Simulate dishonest merchant';
+  $('#fp-agent').textContent = state.keys.agent.id + ' · fp ' + state.keys.agent.fingerprint;
+  $('#fp-honest').textContent = state.keys.honest.id + ' · fp ' + state.keys.honest.fingerprint;
+  $('#fp-villain').textContent = state.keys.villain.id + ' · fp ' + state.keys.villain.fingerprint;
   renderBanner();
   renderLedger();
   renderKeys();
@@ -57,62 +79,66 @@ function renderBanner() {
   b.hidden = false;
   const f = (d.dispute && d.dispute[0]) || {};
   b.innerHTML =
-    'PUBLIC DISPUTE FLAG — <span class="mono">' + esc(d.site_id) + '</span> vs agent on <span class="mono">' +
-    esc(d.action_id) + '</span>: agent says <b>' + esc(JSON.stringify(f.agent === undefined ? '—' : f.agent)) +
-    '</b>, site says <b>' + esc(JSON.stringify(f.site === undefined ? '—' : f.site)) +
-    '</b> (' + esc(f.field || 'mismatch') + ')';
+    '<div class="container"><b>Public dispute on ' + esc(d.action_id) + '</b> — ' +
+    esc(merchantName(d.site)) + ' reported ' + esc(fieldLabel(f.field || 'the outcome')) + ' as ' +
+    '<b class="mono">' + esc(JSON.stringify(f.site === undefined ? '—' : f.site)) + '</b>, ' +
+    'while the agent observed <b class="mono">' + esc(JSON.stringify(f.agent === undefined ? '—' : f.agent)) + '</b>. ' +
+    'Both signatures are valid; the two stories disagree. See the ledger below.</div>';
 }
 
 function sigChip(ok) {
-  return '<span class="sig ' + (ok ? 'ok' : 'bad') + '">sig ' + (ok ? 'ok' : 'BAD') + '</span>';
+  return '<span class="sig ' + (ok ? 'ok' : 'bad') + '">' + (ok ? 'signature valid' : 'SIGNATURE INVALID') + '</span>';
 }
 
 function renderLedger() {
   const tb = $('#receipts-body');
   tb.innerHTML = '';
-  for (const r of [...state.receipts].reverse()) {
+  const list = [...state.receipts].reverse();
+  $('#ledger-empty').hidden = list.length > 0;
+  for (const r of list) {
     const tr = document.createElement('tr');
     tr.className = 'row-' + r.status;
     const a = r.agent_claim || {}, s = r.site_claim || {};
     let agentTxt = '', siteTxt = '';
     if (r.action === 'order') {
-      agentTxt = 'observed: delivered ' + (a.observed ? a.observed.delivered_qty : '?') + '/' + a.params.qty +
-        ', debited ' + (a.observed ? a.observed.wallet_debited : '?');
-      siteTxt = 'responded: delivered ' + (s.responded ? s.responded.delivered_qty : '?') +
-        ', settled ' + (s.responded ? s.responded.settled : '?');
+      agentTxt = 'delivered ' + (a.observed ? a.observed.delivered_qty : '?') + ' of ' + a.params.qty +
+        ', paid $' + (a.observed ? a.observed.wallet_debited : '?');
+      siteTxt = 'delivered ' + (s.responded ? s.responded.delivered_qty : '?') +
+        ', settled ' + (s.responded ? (s.responded.settled ? 'yes' : 'no') : '?');
     } else if (r.action === 'refund') {
-      agentTxt = 'observed: refund issued, credited ' + (a.observed ? a.observed.wallet_credited : '?');
-      siteTxt = 'responded: refund issued, credited ' + (s.responded ? s.responded.wallet_credited : '?');
+      agentTxt = 'refund received: $' + (a.observed ? a.observed.wallet_credited : '?');
+      siteTxt = 'refund issued: $' + (s.responded ? s.responded.wallet_credited : '?');
     }
     const paramsTxt = r.action === 'order'
-      ? esc(r.params.item) + ' ×' + r.params.qty + ' · ' + r.params.price
-      : 'refund of ' + esc(r.params.order) + ' · ' + r.params.amount;
-    const revBadge = '<span class="badge b-' + r.reversibility + '">' + r.reversibility + '</span>';
-    const statusBadge = '<span class="badge b-' + r.status + '">' + r.status + '</span>';
+      ? esc(ITEMS[r.params.item] || r.params.item) + ' × ' + r.params.qty + ' — $' + r.params.price
+      : 'refund of ' + esc(r.params.order) + ' — $' + r.params.amount;
+    const rev = '<span class="rev-pill' + (r.reversibility === 'irreversible' ? ' instant' : '') + '">' +
+      (r.reversibility === 'irreversible' ? 'instant' : 'reversible') + '</span>';
+    const status = rev + '<span class="status-pill sp-' + r.status + '">' + r.status.replace('_', ' ') + '</span>';
     let detail = '';
     if (r.status === 'disputed' && r.dispute) {
-      detail = '<div class="dispute-detail mono small">' + esc(
-        r.dispute.map(d => d.field + ': agent=' + JSON.stringify(d.agent) + ' site=' + JSON.stringify(d.site)).join('; ')
+      detail = '<div class="dispute-detail">' + esc(
+        r.dispute.map(d => fieldLabel(d.field) + ': agent ' + JSON.stringify(d.agent) + ' · site ' + JSON.stringify(d.site)).join('  |  ')
       ) + '</div>';
     }
     if (r.compensation) {
-      detail += '<div class="mono small dim">compensation pair double-signed</div>';
+      detail += '<div class="comp-note">rolled back — compensation receipt double-signed</div>';
     }
     let btns = '';
     if (r.action === 'order' && r.status === 'reconciled' && r.reversibility === 'compensable') {
-      btns += '<button data-act="cancel" data-id="' + r.action_id + '">roll back</button>';
+      btns += '<button class="btn btn-outline" data-act="cancel" data-id="' + r.action_id + '">Roll back</button>';
     }
     if (r.action === 'order' && r.status === 'reconciled') {
-      btns += '<button data-act="refund" data-id="' + r.action_id + '">refund</button>';
+      btns += '<button class="btn btn-outline" data-act="refund" data-id="' + r.action_id + '">Request refund</button>';
     }
     tr.innerHTML =
       '<td class="mono">' + esc(r.action_id) + '<br><span class="dim small">' + esc(r.action) + '</span></td>' +
-      '<td class="mono">' + esc(r.site) + '</td>' +
-      '<td class="mono small dim">' + paramsTxt + '</td>' +
-      '<td class="mono small">' + esc(agentTxt) + ' ' + sigChip(r.agent_sig_ok) + '</td>' +
-      '<td class="mono small">' + esc(siteTxt) + ' ' + sigChip(r.site_sig_ok) + '</td>' +
-      '<td>' + revBadge + '<br>' + statusBadge + detail + '</td>' +
-      '<td class="btns">' + btns + '</td>';
+      '<td>' + esc(merchantName(r.site)) + '</td>' +
+      '<td class="small">' + paramsTxt + '</td>' +
+      '<td class="small">' + esc(agentTxt) + '<br>' + sigChip(r.agent_sig_ok) + '</td>' +
+      '<td class="small">' + esc(siteTxt) + '<br>' + sigChip(r.site_sig_ok) + '</td>' +
+      '<td>' + status + detail + '</td>' +
+      '<td class="actions-cell">' + btns + '</td>';
     tb.appendChild(tr);
   }
   tb.querySelectorAll('button').forEach(b => {
@@ -123,34 +149,39 @@ function renderLedger() {
 async function rowAction(act, id) {
   const out = await api(act, { action_id: id });
   if (out.error) toast(out.error, 'err');
-  else if (act === 'cancel') toast(id + ' → rolled back (compensation double-signed)', 'ok');
-  else toast('refund requested — agent is checking the wallet...', 'ok');
+  else if (act === 'cancel') toast(id + ' rolled back — compensation receipt double-signed', 'ok');
+  else toast('Refund requested — verifying what actually landed in the wallet', 'ok');
   refresh();
 }
 
 function renderKeys() {
-  $('#keys').innerHTML = Object.values(state.keys).map(k =>
-    '<div class="keyrow">' +
-    '<span class="mono">' + esc(k.id) + '</span>' +
-    '<span class="mono dim small">' + esc(k.public_key.slice(0, 40)) + '…</span>' +
-    '<span class="mono dim small">fp ' + esc(k.fingerprint) + '</span>' +
-    '</div>'
-  ).join('');
+  const tb = $('#keys-body');
+  tb.innerHTML = '';
+  for (const k of Object.values(state.keys)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + esc(k.id) + '</td>' +
+      '<td>' + esc(k.role) + '</td>' +
+      '<td>Ed25519</td>' +
+      '<td>' + esc(k.fingerprint) + '</td>' +
+      '<td class="dim">' + esc(k.public_key.slice(0, 24)) + '…</td>';
+    tb.appendChild(tr);
+  }
 }
 
-// ---------- buttons ----------
+// ---------- console actions ----------
 $('#buy').onclick = async () => {
   const out = await api('buy', { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value });
   if (out.error) toast(out.error, 'err');
-  else if (out.receipt.status === 'reconciled') toast(out.receipt.action_id + ' reconciled — both signatures match', 'ok');
-  else toast(out.receipt.action_id + ' DISPUTED — two valid signatures, two different stories', 'err');
+  else if (out.receipt.status === 'reconciled') toast(out.receipt.action_id + ' reconciled — both signatures agree', 'ok');
+  else toast(out.receipt.action_id + ' disputed — the two signatures disagree', 'err');
   refresh();
 };
 
 $('#irrev').onclick = async () => {
   const out = await api('buy', { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value, irreversible: true });
   if (out.refusal) {
-    pendingIrreversible = { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value };
+    pendingOrder = { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value };
     $('#refusal-warning').textContent = out.warning;
     $('#refusal-preview').textContent = JSON.stringify(out.preview, null, 2);
     $('#refusal-overlay').hidden = false;
@@ -162,15 +193,15 @@ $('#irrev').onclick = async () => {
 
 $('#refusal-cancel').onclick = () => {
   $('#refusal-overlay').hidden = true;
-  pendingIrreversible = null;
-  toast('refused — undo window preserved', 'ok');
+  pendingOrder = null;
+  toast('Cancelled — no order was placed', 'ok');
 };
 
 $('#refusal-proceed').onclick = async () => {
   $('#refusal-overlay').hidden = true;
-  if (!pendingIrreversible) return; // no pending request — nothing to sign
-  const out = await api('buy', { ...pendingIrreversible, irreversible: true, confirm: true });
-  if (out.receipt) toast(out.receipt.action_id + ' signed — permanent, no undo window', 'ok');
+  if (!pendingOrder) return; // no pending order — nothing to sign
+  const out = await api('buy', { ...pendingOrder, irreversible: true, confirm: true });
+  if (out.receipt) toast(out.receipt.action_id + ' signed — instant orders are permanent', 'ok');
   else toast(out.error || 'error', 'err');
   refresh();
 };
@@ -184,7 +215,7 @@ $('#flip').onclick = async () => {
 $('#reset').onclick = async () => {
   await api('reset', {});
   prevScores = { honest: null, villain: null };
-  toast('fresh ledger, fresh keys', 'ok');
+  toast('Ledger reset — new signing keys generated', 'ok');
   refresh();
 };
 

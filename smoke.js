@@ -17,24 +17,24 @@ function check(name, cond, extra) {
 (async () => {
   await api('reset', {});
 
-  let r = await api('buy', { site: 'honest', item: 'neural-ink-pen', qty: 2 });
+  let r = await api('buy', { site: 'honest', item: 'usb-c-cable', qty: 2 });
   const honestOrder = r.receipt && r.receipt.action_id;
   check('1  honest order reconciles', r.receipt && r.receipt.status === 'reconciled', r);
 
-  r = await api('buy', { site: 'villain', item: 'quiet-clock', qty: 1 });
+  r = await api('buy', { site: 'villain', item: 'monitor-stand', qty: 1 });
   const villainOrder = r.receipt && r.receipt.action_id;
   check('2  villain (honest phase) reconciles', r.receipt && r.receipt.status === 'reconciled', r);
 
-  r = await api('buy', { site: 'honest', item: 'pocket-journal', qty: 1, irreversible: true });
+  r = await api('buy', { site: 'honest', item: 'webcam', qty: 1, irreversible: true });
   check('3  irreversible attempt triggers pre-flight refusal', r.refusal === true, r);
 
-  r = await api('buy', { site: 'honest', item: 'pocket-journal', qty: 1, irreversible: true, confirm: true });
+  r = await api('buy', { site: 'honest', item: 'webcam', qty: 1, irreversible: true, confirm: true });
   check('4  confirmed irreversible receipt is signed permanent', r.receipt && r.receipt.reversibility === 'irreversible' && r.receipt.status === 'reconciled', r);
 
   r = await api('flip', {});
   check('5  villain flip engaged', r.flipped === true, r);
 
-  r = await api('buy', { site: 'villain', item: 'neural-ink-pen', qty: 1 });
+  r = await api('buy', { site: 'villain', item: 'usb-c-cable', qty: 1 });
   check('6  post-flip order DISPUTED (delivered_qty mismatch)', r.receipt && r.receipt.status === 'disputed' && r.receipt.dispute && r.receipt.dispute[0].field === 'delivered_qty', r);
 
   r = await api('refund', { action_id: villainOrder });

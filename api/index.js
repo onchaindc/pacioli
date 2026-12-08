@@ -1,8 +1,8 @@
 // ============================================================
-//  PACIOLI — double-entry bookkeeping for the agentic web
+//  Pacioli — double-entry receipts for software agents
 //  One zero-dependency serverless function:
-//  Ed25519 signing · reconciliation · pre-flight refusal ·
-//  rollback · villain flip · public dispute flags.
+//  Ed25519 signing · reconciliation · confirmation gate ·
+//  rollback · dishonest-merchant simulation · public disputes.
 // ============================================================
 const crypto = require('crypto');
 
@@ -55,7 +55,7 @@ function verifyClaim(publicKeyHex, claim, sigHex) {
 }
 
 // ---------- simulation constants ----------
-const CATALOG = { 'neural-ink-pen': 9, 'quiet-clock': 24, 'pocket-journal': 12 };
+const CATALOG = { 'usb-c-cable': 9, 'monitor-stand': 24, 'webcam': 12 };
 const CANCEL_WINDOW_MS = 10 * 60 * 1000; // compensable window: 10 minutes
 const START_WALLET = 100;
 
@@ -66,8 +66,8 @@ function resetState() {
     started_at: new Date().toISOString(),
     identities: {
       agent: makeIdentity('agent://demo-buyer', 'buyer-agent'),
-      honest: makeIdentity('site://honest-shop', 'merchant'),
-      villain: makeIdentity('site://villain-shop', 'merchant'),
+      honest: makeIdentity('site://meridian-supply', 'merchant'),
+      villain: makeIdentity('site://cobalt-digital', 'merchant'),
     },
     receipts: [],
     flipped: false,
@@ -101,7 +101,7 @@ function reconcile(agent_claim, site_claim) {
 
 // ---------- actions ----------
 function doBuy({ site, item, qty, irreversible, confirm }) {
-  if (!site || !state.identities[site] || site === 'agent') return { error: 'unknown site' };
+  if (!site || !state.identities[site] || site === 'agent') return { error: 'unknown merchant — expected "honest" or "villain"' };
   if (!CATALOG[item]) return { error: 'unknown item: ' + item };
   qty = Math.max(1, Math.min(9, parseInt(qty, 10) || 1));
   const price = CATALOG[item] * qty;
@@ -115,9 +115,8 @@ function doBuy({ site, item, qty, irreversible, confirm }) {
       refusal: true,
       action_id,
       warning:
-        'NO UNDO WINDOW. This action settles instantly and can never be compensated, ' +
-        'cancelled or rolled back. Once both signatures land, this receipt is permanent. ' +
-        'Proceed only if you are sure.',
+        'This order settles immediately and cannot be compensated, cancelled, or rolled back. ' +
+        'Once both signatures are applied the receipt is permanent. Continue only if you accept these terms.',
       preview: { site: state.identities[site].id, action: 'order', params: { item, qty, price, reversibility } },
     };
   }
@@ -239,8 +238,8 @@ function doFlip() {
   return {
     flipped: state.flipped,
     message: state.flipped
-      ? 'villain-shop has gone rogue: it now ships short and signs "refund sent" while keeping the money. Watch the score.'
-      : 'villain-shop is honest again.',
+      ? 'Simulation on — Cobalt Digital now ships fewer items than paid for and signs refunds it never sends.'
+      : 'Simulation off — Cobalt Digital is honest again.',
   };
 }
 
@@ -269,8 +268,8 @@ function snapshot() {
     site_sig_ok: verifyClaim(keys[r.site].public_key, r.site_claim, r.site_sig),
   }));
   return {
-    name: 'PACIOLI',
-    tagline: 'double-entry bookkeeping for the agentic web',
+    name: 'Pacioli',
+    tagline: 'double-entry receipts for software agents',
     started_at: state.started_at,
     flipped: state.flipped,
     wallet: state.wallet,
@@ -307,7 +306,7 @@ const routes = {
   flip:   { method: 'POST', fn: () => doFlip() },
   reset:  {
     method: 'POST',
-    fn: () => { resetState(); return { ok: true, message: 'ledger reset — fresh Ed25519 keys generated' }; },
+    fn: () => { resetState(); return { ok: true, message: 'Ledger reset — new signing keys generated' }; },
   },
 };
 

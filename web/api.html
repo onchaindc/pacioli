@@ -19,7 +19,7 @@
         <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
       </svg>
-      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.3</span>
     </a>
     <nav class="site-nav" aria-label="Primary">
       <a href="how.html">Protocol</a>
@@ -67,9 +67,16 @@
         <h2><span class="chapter-num">00</span>Snapshots in, receipts out</h2>
         <p>
           <code>GET /api/state</code> returns the whole public ledger: wallet, published keys, trust
-          scores, and every receipt — with both signatures re-verified on read. Mutations return the
-          receipt they created. Errors return <code>{ "error": "…" }</code> with a non-<code>2xx</code> status,
-          so a client never has to guess.
+          scores, and every receipt — with both claims, any compensation pair and any bank settlement
+          re-verified on read. Mutations return the receipt they created. Errors return
+          <code>{ "error": "…" }</code> with a non-<code>2xx</code> status, so a client never has to guess.
+        </p>
+        <p>
+          Money moves through a real third hop: the agent calls a merchant over HTTP, the merchant
+          checks the order and instructs the <strong>settlement bank</strong>, and the bank moves the
+          wallet and answers with its own signature. A merchant that claims “refunded” without a
+          bank-signed settlement is caught by the agent's observed wallet balance — that is a
+          dispute, not a refund.
         </p>
         <p>
           Prices are integer dollars. Quantities are integers. Receipts are append-only: even a
@@ -99,7 +106,7 @@
           </button>
           <button class="endpoint-row" data-ep="flip" type="button">
             <span class="method post">POST</span><span class="endpoint-path">/api/flip</span>
-            <span class="endpoint-desc">toggle the dishonest-merchant simulation</span>
+            <span class="endpoint-desc">operator switch — Cobalt turns dishonest, live</span>
           </button>
           <button class="endpoint-row" data-ep="reset" type="button">
             <span class="method post">POST</span><span class="endpoint-path">/api/reset</span>
@@ -110,8 +117,29 @@
           <span class="mono">site</span> is <span class="mono">"honest"</span> (Meridian Supply) or
           <span class="mono">"villain"</span> (Cobalt Digital). Catalog:
           <span class="mono">usb-c-cable</span> $9, <span class="mono">monitor-stand</span> $24,
-          <span class="mono">webcam</span> $12. Quantities 1–9.
+          <span class="mono">webcam</span> $12. Quantities 1–9. <span class="mono">GET /api/state/fresh</span>
+          bypasses the short micro-cache when you need the newest journal revision.
         </p>
+
+        <div class="list-head" style="margin-top: 30px">
+          <h3>Protocol hops</h3>
+          <span class="meta">real HTTP between the roles</span>
+        </div>
+        <p class="note" style="margin-top: 0">
+          The ledger is not the merchant. Each hop is a separate service call, and each answer carries
+          the signer's own proof — verifiable against the bank and merchant keys in
+          <span class="mono">/api/state</span>.
+        </p>
+        <div class="table-wrap table-scroll">
+          <table>
+            <thead><tr><th>Method &amp; path</th><th>Body</th><th>Returns</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">GET /api/merchant/{honest|villain}</td><td>—</td><td>The hosted merchant's capability card: catalog and current fulfillment behavior</td></tr>
+              <tr><td class="mono">POST /api/merchant/{honest|villain}/{order|refund|cancel}</td><td class="mono small">merchant protocol bodies</td><td>The merchant's own signed claim. Refund and cancel hops may also return a bank-signed settlement</td></tr>
+              <tr><td class="mono">POST /api/bank/credit</td><td class="mono small">{ instruction, merchant_sig }</td><td>Settlement authority: it re-verifies the merchant's signature, blocks double compensation, moves the wallet and returns a bank-signed settlement receipt</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="chapter" id="playground">
@@ -160,13 +188,14 @@
               <tr><td class="mono">action</td><td>string</td><td><span class="mono">order</span> · <span class="mono">refund</span> · <span class="mono">cancel</span></td></tr>
               <tr><td class="mono">reversibility</td><td>string</td><td><span class="mono">compensable</span> (10-minute undo window) or <span class="mono">irreversible</span> (permanent, human-gated)</td></tr>
               <tr><td class="mono">params</td><td>object</td><td>Agreed terms: item, qty, price — signed by both sides, so terms cannot be quietly revised</td></tr>
-              <tr><td class="mono">agent_claim</td><td>object</td><td>The buyer agent's signed claim: what it requested <em>and</em> what it observed</td></tr>
+              <tr><td class="mono">agent_claim</td><td>object</td><td>The buyer agent's signed claim: what it requested <em>and</em> what it observed, including the wallet movement it saw</td></tr>
               <tr><td class="mono">site_claim</td><td>object</td><td>The merchant's signed claim: what it says it served and settled</td></tr>
               <tr><td class="mono">status</td><td>string</td><td><span class="mono">reconciled</span> · <span class="mono">disputed</span> · <span class="mono">rolled_back</span></td></tr>
               <tr><td class="mono">dispute</td><td>array?</td><td>Field-level differences between the two claims, attached publicly and permanently</td></tr>
               <tr><td class="mono">agent_sig · site_sig</td><td>string</td><td>64-byte raw ECDSA P-256 signatures over each claim's canonical JSON</td></tr>
-              <tr><td class="mono">compensation</td><td>object?</td><td>For rolled-back orders: the double-signed pair bound to this action</td></tr>
-              <tr><td class="mono">agent_sig_ok · site_sig_ok</td><td>bool</td><td>Re-verified on every read of <span class="mono">/api/state</span> — and checkable offline</td></tr>
+              <tr><td class="mono">settlement</td><td>object?</td><td>The bank-signed proof that money moved: the merchant's instruction, the wallet after, the credited amount and <span class="mono">bank_sig</span></td></tr>
+              <tr><td class="mono">compensation</td><td>object?</td><td>For rolled-back orders: a second double-signed pair, its own settlement (or none), bound to this action</td></tr>
+              <tr><td class="mono">agent_sig_ok · site_sig_ok · settlement_ok</td><td>bool</td><td>Re-verified on every read of <span class="mono">/api/state</span> — and checkable offline</td></tr>
             </tbody>
           </table>
         </div>
@@ -176,7 +205,7 @@
         <h2><span class="chapter-num">04</span>Drive it with curl</h2>
         <div class="code">
           <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">read the ledger</span><button class="copy" data-curl="state">copy</button></div>
-          <pre>curl -s <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/state | jq <span class="s">'.scores, .keys'</span></pre>
+          <pre>curl -s <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/state | jq <span class="s">'.scores, .keys, .receipts[-1].settlement'</span></pre>
         </div>
         <div class="code">
           <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">place a reversible order</span><button class="copy" data-curl="buy">copy</button></div>
@@ -212,8 +241,9 @@ curl -s -X POST <span class="js-base">https://pacioli-rosy.vercel.app</span>/api
           The machine-readable capability document lives at
           <a href="/.well-known/pacioli.json"><span class="mono">/.well-known/pacioli.json</span></a>:
           protocol version, catalog, live scores, public keys and the exact verification recipe.
-          That is the loop Pacioli closes: <strong>evidence that outlives the transaction, readable
-          by anyone, forgeable by no one.</strong>
+          Re-verify the bank settlement too — a refund is only settled when
+          <span class="mono">bank_sig</span> checks out. That is the loop Pacioli closes:
+          <strong>evidence that outlives the transaction, readable by anyone, forgeable by no one.</strong>
         </p>
         <div class="hero-actions" style="margin-top: 24px; margin-bottom: 0;">
           <a class="btn btn-primary" href="/.well-known/pacioli.json">Open the manifest <span class="arr">→</span></a>

@@ -45,6 +45,7 @@ async function refresh() {
   setText('#fp-agent', state.keys.agent.id + ' · fp ' + state.keys.agent.fingerprint);
   setText('#fp-honest', state.keys.honest.id + ' · fp ' + state.keys.honest.fingerprint);
   setText('#fp-villain', state.keys.villain.id + ' · fp ' + state.keys.villain.fingerprint);
+  if (state.keys.bank) setText('#fp-bank', state.keys.bank.id + ' · fp ' + state.keys.bank.fingerprint);
   renderReceiptsInto('#receipts-body', state, true);
   renderKeysInto('#keys-body', state);
   applyFilters();

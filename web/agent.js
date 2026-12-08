@@ -34,7 +34,7 @@ async function runAgent() {
   const threshold = +$('#policy').value;
 
   try {
-    line('sys', 'booting buyer agent · pacioli protocol v0.2 · mission budget $' + budget);
+    line('sys', 'booting buyer agent Atlas · pacioli protocol v0.3 · mission budget $' + budget);
 
     // 1 — discover the protocol the way a stranger would
     line('step', 'GET /.well-known/pacioli.json — discovering the protocol');
@@ -157,7 +157,7 @@ async function runAgent() {
     countUp($('#rep-disputes'), blacklist.size);
     $('#rep-blacklist').textContent = blacklist.size
       ? 'Blacklisted on evidence: ' + [...blacklist].map(merchantName).join(', ') + '. Future runs (and any other agent reading this ledger) can weigh that before paying.'
-      : 'No merchant broke its story this run — every receipt reconciled. Flip the dishonest-merchant simulation on the demo page, run me again, and watch the difference.';
+      : 'No merchant broke its story this run — every receipt reconciled. Turn Cobalt Digital dishonest on the demo page, run me again, and watch the difference.';
     $('#rep-scores').textContent = 'Trust after the run — Meridian Supply ' + st.scores.honest.score + '/100 · Cobalt Digital ' + st.scores.villain.score + '/100 · ledger rev ' + (st.rev || 'in-memory') + '.';
     $('#report').hidden = false;
     $('#report').scrollIntoView({ behavior: 'smooth', block: 'nearest' });

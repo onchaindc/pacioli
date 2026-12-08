@@ -20,7 +20,8 @@ function heroReceiptHtml(s) {
     : '<div class="rc-line"><span>refund of</span><b>' + esc(p.order) + '</b></div>' +
       '<div class="rc-line"><span>amount</span><span class="amt">' + money(p.amount) + '</span></div>' +
       '<div class="rc-line"><span>agent observed</span><b>' + money(a.observed && a.observed.wallet_credited) + ' received</b></div>' +
-      '<div class="rc-line' + (r.status === 'disputed' ? ' diff' : '') + '"><span>merchant signed</span><b>' + money(m.responded && m.responded.wallet_credited) + ' refunded</b></div>';
+      '<div class="rc-line' + (r.status === 'disputed' ? ' diff' : '') + '"><span>merchant signed</span><b>' + money(m.responded && m.responded.wallet_credited) + ' refunded</b></div>' +
+      '<div class="rc-line' + (r.settlement ? '' : ' diff') + '"><span>bank settled</span><b>' + (r.settlement ? '✓ ' + money(r.settlement.credited) + ' credited' : 'no settlement — disputed') + '</b></div>';
   return '<div class="rc-top"><span class="rc-label">latest receipt</span><span class="rc-id">' + esc(r.action_id) + '</span>' +
       '<span class="rc-stamp ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span></div>' +
     '<div class="rc-parties">' +

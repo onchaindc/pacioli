@@ -19,7 +19,7 @@
         <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
       </svg>
-      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.3</span>
     </a>
     <nav class="site-nav" aria-label="Primary">
       <a href="how.html">Protocol</a>
@@ -75,7 +75,7 @@
       <article class="party-card" id="card-villain">
         <div class="party-top">
           <div class="party-avatar">CD</div>
-          <div><div class="party-name">Cobalt Digital</div><div class="party-role">simulated merchant</div></div>
+          <div><div class="party-name">Cobalt Digital</div><div class="party-role">hosted merchant</div></div>
         </div>
         <div class="party-score"><b class="score" id="score-villain">100</b><span>/100 trust</span></div>
         <div class="trust-bar"><i id="trust-villain" style="width:100%"></i></div>
@@ -87,6 +87,16 @@
         <div class="party-fp" id="fp-villain"></div>
       </article>
     </div>
+
+    <article class="party-card bank-card">
+      <div class="party-avatar bank">B</div>
+      <div class="bank-copy">
+        <div class="party-name">Settlement bank</div>
+        <div class="party-role">settlement authority · signs every credit</div>
+        <p>Credits move only against a merchant-signed instruction. The bank re-verifies it, blocks double compensation, and answers with its own signed settlement.</p>
+      </div>
+      <div class="party-fp" id="fp-bank"></div>
+    </article>
 
     <div class="toolbar">
       <div class="chips" id="status-chips" aria-label="Filter by status">
@@ -123,7 +133,7 @@
         <tbody id="keys-body"></tbody>
       </table>
     </div>
-    <p class="note">Verify a receipt against these keys in your own browser — the <a href="verify.html">verify page</a> does it with WebCrypto, no server trust involved.</p>
+    <p class="note">Agent, merchants and the settlement bank each publish a key. Verify a receipt — and any settlement — against them in your own browser; the <a href="verify.html">verify page</a> does it with WebCrypto, no server trust involved.</p>
   </section>
 
 </main>

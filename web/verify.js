@@ -12,13 +12,26 @@ const setBadge = (id, ok) => {
   b.className = 'badge ' + (ok ? 'badge-pass' : 'badge-fail');
 };
 const resetBadges = () => {
-  for (const [b, li] of [['#badge-agent', '#res-agent'], ['#badge-site', '#res-site'], ['#badge-tamper', '#res-tamper']]) {
+  for (const [b, li] of [['#badge-agent', '#res-agent'], ['#badge-site', '#res-site'], ['#badge-settlement', '#res-settlement'], ['#badge-tamper', '#res-tamper']]) {
     $(b).textContent = 'idle';
     $(b).className = 'badge badge-idle';
-    if (li === '#res-tamper') $(li).hidden = true;
+    if (li === '#res-tamper' || li === '#res-settlement') $(li).hidden = true;
   }
+  $('#settlement-box').hidden = true;
   $('#tamper-explain').hidden = true;
 };
+
+function settlementOf(r) {
+  return (r && (r.settlement || (r.compensation && r.compensation.settlement))) || null;
+}
+
+function renderSettlement() {
+  const s = settlementOf(current);
+  const box = $('#settlement-box'), li = $('#res-settlement');
+  box.hidden = !s;
+  li.hidden = !s;
+  if (s) $('#settlement-json').innerHTML = jsonHtml(s);
+}
 
 function renderClaims() {
   $('#agent-claim').innerHTML = jsonHtml(current.agent_claim);
@@ -27,16 +40,20 @@ function renderClaims() {
 
 async function verifyCurrent(showToast) {
   if (!current) return;
-  const [agentOk, siteOk] = await Promise.all([
+  const settle = settlementOf(current);
+  const [agentOk, siteOk, bankOk] = await Promise.all([
     verifySig(state.keys.agent.public_key, current.agent_claim, current.agent_sig),
     verifySig(state.keys[current.site].public_key, current.site_claim, current.site_sig),
+    settle ? verifySig(state.keys.bank.public_key,
+      { instruction: settle.instruction, wallet: settle.wallet, credited: settle.credited }, settle.bank_sig) : Promise.resolve(true),
   ]);
   setBadge('#badge-agent', agentOk);
   setBadge('#badge-site', siteOk);
-  if (showToast) toast(agentOk && siteOk
-    ? 'Both signatures rebuilt from canonical JSON and checked with WebCrypto'
-    : 'A signature failed — the claim or the key does not match', agentOk && siteOk ? 'ok' : 'err');
-  return agentOk && siteOk;
+  if (settle) setBadge('#badge-settlement', bankOk);
+  if (showToast) toast(agentOk && siteOk && bankOk
+    ? 'Signatures rebuilt from canonical JSON and checked with WebCrypto' + (settle ? ' — including the bank settlement' : '')
+    : 'A signature failed — the claim or the key does not match', agentOk && siteOk && bankOk ? 'ok' : 'err');
+  return agentOk && siteOk && bankOk;
 }
 
 function renderPicker() {
@@ -64,7 +81,7 @@ function renderPicker() {
 function pickAuto() {
   currentSel = $('#receipt-select').value || null;
   const next = state.receipts.find(r => r.action_id === currentSel) || null;
-  const changed = !next || !current || current.action_id !== next.action_id;
+  const changed = !next || !current || current.action_id !== next.action_id || JSON.stringify(current) !== JSON.stringify(next);
   current = next;
   if (!current) {
     $('#agent-claim').textContent = '// no receipt selected';
@@ -75,6 +92,7 @@ function pickAuto() {
   if (changed) {
     resetBadges();
     renderClaims();
+    renderSettlement();
     verifyCurrent(false);
   }
 }
@@ -90,15 +108,28 @@ $('#verify-all-btn').onclick = async () => {
   const note = $('#verify-all-note');
   if (!state.receipts.length) { note.textContent = 'Nothing to verify yet — run the demo first.'; return; }
   note.textContent = 'Verifying ' + state.receipts.length + ' receipts in this tab…';
-  let ok = 0;
+  let ok = 0, settlements = 0, compensations = 0;
   for (const r of state.receipts) {
-    const [a, s] = await Promise.all([
+    const settle = settlementOf(r);
+    const [a, s, bank] = await Promise.all([
       verifySig(state.keys.agent.public_key, r.agent_claim, r.agent_sig),
       verifySig(state.keys[r.site].public_key, r.site_claim, r.site_sig),
+      settle ? verifySig(state.keys.bank.public_key,
+        { instruction: settle.instruction, wallet: settle.wallet, credited: settle.credited }, settle.bank_sig) : Promise.resolve(true),
     ]);
-    if (a && s) ok++;
+    const compOk = !r.compensation || await Promise.all([
+      verifySig(state.keys.agent.public_key, r.compensation.agent_claim, r.compensation.agent_sig),
+      verifySig(state.keys[r.site].public_key, r.compensation.site_claim, r.compensation.site_sig),
+    ]).then(([ca, cs]) => ca && cs);
+    if (settle) settlements++;
+    if (r.compensation) compensations++;
+    if (a && s && bank && compOk) ok++;
   }
-  note.textContent = '✓ ' + ok + ' of ' + state.receipts.length + ' receipts carry two valid signatures, re-checked with WebCrypto against the published keys.';
+  const extras = [];
+  if (settlements) extras.push(settlements + ' bank settlement' + (settlements === 1 ? '' : 's'));
+  if (compensations) extras.push(compensations + ' compensation pair' + (compensations === 1 ? '' : 's'));
+  note.textContent = '✓ ' + ok + ' of ' + state.receipts.length + ' receipts carry valid signatures, re-checked with WebCrypto against the published keys' +
+    (extras.length ? ' — including ' + extras.join(' and ') : '') + '.';
   toast(ok === state.receipts.length ? 'All ' + ok + ' receipts verified locally' : (state.receipts.length - ok) + ' receipt(s) failed verification', ok === state.receipts.length ? 'ok' : 'err');
 };
 
@@ -162,7 +193,7 @@ async function syncOnce() {
     renderPicker();
   } else if (current) {
     const fresh = state.receipts.find(r => r.action_id === current.action_id);
-    if (fresh) { current = fresh; renderClaims(); }
+    if (fresh) { current = fresh; renderClaims(); renderSettlement(); verifyCurrent(false); }
   }
 }
 startPolling(syncOnce, 3000);

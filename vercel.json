@@ -1,13 +1,27 @@
 {
-  "git": { "deploymentEnabled": { "ledger": false } },
+  "framework": null,
+  "outputDirectory": "web",
+  "installCommand": "echo 'pacioli: zero dependencies to install'",
+  "buildCommand": "node scripts/build-check.js",
+  "git": { "deploymentEnabled": { "ledger": false, "journal": false } },
   "rewrites": [
-    { "source": "/.well-known/pacioli.json", "destination": "/api/index?route=manifest" },
-    { "source": "/api/state",  "destination": "/api/index?route=state" },
-    { "source": "/api/buy",    "destination": "/api/index?route=buy" },
-    { "source": "/api/refund", "destination": "/api/index?route=refund" },
-    { "source": "/api/cancel", "destination": "/api/index?route=cancel" },
-    { "source": "/api/flip",   "destination": "/api/index?route=flip" },
-    { "source": "/api/reset",  "destination": "/api/index?route=reset" },
-    { "source": "/api/(.*)",   "destination": "/api/index" }
+    { "source": "/.well-known/pacioli.json", "destination": "/api/index?path=manifest" },
+    { "source": "/api/state/fresh", "destination": "/api/index?path=state/fresh" },
+    { "source": "/api/state", "destination": "/api/index?path=state" },
+    { "source": "/api/buy", "destination": "/api/index?path=buy" },
+    { "source": "/api/refund", "destination": "/api/index?path=refund" },
+    { "source": "/api/cancel", "destination": "/api/index?path=cancel" },
+    { "source": "/api/flip", "destination": "/api/index?path=flip" },
+    { "source": "/api/reset", "destination": "/api/index?path=reset" },
+    { "source": "/api/merchant/honest/order", "destination": "/api/index?path=merchant/honest/order" },
+    { "source": "/api/merchant/honest/refund", "destination": "/api/index?path=merchant/honest/refund" },
+    { "source": "/api/merchant/honest/cancel", "destination": "/api/index?path=merchant/honest/cancel" },
+    { "source": "/api/merchant/honest", "destination": "/api/index?path=merchant/honest" },
+    { "source": "/api/merchant/villain/order", "destination": "/api/index?path=merchant/villain/order" },
+    { "source": "/api/merchant/villain/refund", "destination": "/api/index?path=merchant/villain/refund" },
+    { "source": "/api/merchant/villain/cancel", "destination": "/api/index?path=merchant/villain/cancel" },
+    { "source": "/api/merchant/villain", "destination": "/api/index?path=merchant/villain" },
+    { "source": "/api/bank/credit", "destination": "/api/index?path=bank/credit" },
+    { "source": "/api/(.*)", "destination": "/api/index?path=$1" }
   ]
 }

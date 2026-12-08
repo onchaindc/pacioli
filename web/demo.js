@@ -37,8 +37,8 @@ const STEPS = [
     done: (s) => s.receipts.some(r => r.action === 'order' && r.reversibility === 'irreversible' && r.status === 'reconciled'),
   },
   {
-    title: 'Turn the merchant dishonest',
-    do: 'Enable the simulation, then buy another USB-C cable from Cobalt Digital.',
+    title: 'Turn the merchant dishonest — live',
+    do: 'Press the operator switch to turn Cobalt Digital dishonest, then buy another USB-C cable from Cobalt.',
     watch: [
       'Cobalt now ships fewer items than paid for — and signs its own lie.',
       'The receipt turns DISPUTED: two valid signatures with the exact mismatch attached in public.',
@@ -57,8 +57,8 @@ const STEPS = [
     title: 'Catch the lying refund',
     do: 'Request a refund for the honest-phase Cobalt order from step 2.',
     watch: [
-      'Cobalt signs “refund issued” — but the wallet never receives anything.',
-      'A second public dispute, this time on the wallet credit. The lie is on the record.',
+      'Cobalt signs “refund issued” — but never instructs the bank, so no settlement receipt exists.',
+      'The agent observes $0 arrive. A second public dispute, this time on the wallet credit.',
       'Cobalt’s score collapses and stays publicly flagged. Then prove it yourself on Verify.',
     ],
     run: async () => {
@@ -172,7 +172,7 @@ $('#flip').onclick = async () => {
 };
 
 $('#reset').onclick = async () => {
-  if (!confirm('Reset the public ledger for everyone? Receipts and the simulation state are cleared; signing keys stay.')) return;
+  if (!confirm('Reset the public ledger for everyone? Receipts and the operator switch are cleared; signing keys stay.')) return;
   await api('reset', {});
   toast('Ledger reset — the tour starts fresh', 'ok');
   await refresh();

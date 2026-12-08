@@ -19,7 +19,7 @@
         <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
       </svg>
-      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.3</span>
     </a>
     <nav class="site-nav" aria-label="Primary">
       <a href="how.html">Protocol</a>
@@ -59,8 +59,9 @@
         <h3>Why this matters</h3>
         <p>
           Agents pay merchants autonomously, and a dishonest merchant can simply lie — “shipped”,
-          “refunded” — with nothing but its own word as proof. Here both sides sign every claim,
-          so a lie becomes <b>public, verifiable evidence</b>. Watch the trust score react to
+          “refunded” — with nothing but its own word as proof. Here both sides sign every claim
+          and the bank signs every settlement, so a lie becomes <b>public, verifiable evidence</b>.
+          Watch the trust score react to
           nothing but arithmetic over signatures.
         </p>
       </div>
@@ -99,7 +100,7 @@
           double-signed compensation receipt. <strong>Place instant order</strong> settles immediately and
           cannot be undone; the agent asks for explicit confirmation first.</p>
           <div class="sim-row">
-            <button class="btn btn-outline-danger" id="flip">Simulate dishonest merchant</button>
+            <button class="btn btn-outline-danger" id="flip">Turn Cobalt dishonest</button>
             <button class="btn btn-ghost" id="reset">Reset demo</button>
           </div>
         </div>

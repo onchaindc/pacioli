@@ -25,7 +25,7 @@ const SAMPLE = [
   {
     f: 'site_claim.responded', v: '{ delivered_qty: 1, settled: true }',
     title: 'site_claim.responded — what the merchant says it did',
-    text: 'The merchant\'s own account of the transaction: what it served and whether it settled. Signed with the merchant\'s key, so the merchant is locked into its claim — it cannot rewrite history after a dispute.',
+    text: 'The merchant\'s own account of the transaction: what it served and whether it instructed the bank to settle. Signed with the merchant\'s key, so the merchant is locked into its claim — it cannot rewrite history after a dispute.',
   },
   {
     f: 'status', v: '"disputed"',
@@ -43,14 +43,19 @@ const SAMPLE = [
     text: 'ECDSA P-256 signatures over the canonical JSON of each claim. Stored raw (r||s, 64 bytes) so a browser can verify them directly with WebCrypto. Both signatures on a disputed receipt remain perfectly valid — that is exactly why the disagreement is meaningful evidence.',
   },
   {
-    f: 'compensation', v: '{ agent_claim, agent_sig, site_claim, site_sig }',
-    title: 'compensation — undo, done properly',
-    text: 'When a reversible order is rolled back, a second double-signed receipt is attached to the original, bound to it by action_id. The ledger only grows: the original order stays visible, marked rolled_back, with the compensation riding on it.',
+    f: 'settlement', v: '{ instruction, wallet, credited, bank_sig }',
+    title: 'settlement — proof the money actually moved',
+    text: 'A refund is not real because a merchant says so. The bank moves credits only on a merchant-signed instruction, then signs the instruction, the resulting wallet balance and the credited amount. The agent signs the balance it observed; if those two stories disagree, the refund is disputed. No bank signature, no credit.',
   },
   {
-    f: 'agent_sig_ok · site_sig_ok', v: 'true · true',
-    title: 'agent_sig_ok / site_sig_ok — recomputed on every read',
-    text: 'The server re-verifies both signatures against the published public keys every time the ledger is read — and you can do the same yourself in the verify page, in your own browser, without trusting this server at all.',
+    f: 'compensation', v: '{ agent_claim, agent_sig, site_claim, site_sig, settlement }',
+    title: 'compensation — undo, done properly',
+    text: 'When a reversible order is rolled back, a second double-signed pair is attached to the original, bound to it by action_id. A real rollback also carries a bank settlement; a failed one has none and is exposed as a dispute. The ledger only grows: the original order stays visible, marked rolled_back or disputed.',
+  },
+  {
+    f: 'agent_sig_ok · site_sig_ok · settlement_ok', v: 'true · true · true',
+    title: 'signature checks — recomputed on every read',
+    text: 'The server re-verifies the claim signatures, any compensation pair and any bank settlement against the published public keys every time the ledger is read — and you can do the same yourself in the verify page, in your own browser, without trusting this server at all.',
   },
 ];
 

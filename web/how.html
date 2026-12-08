@@ -19,7 +19,7 @@
         <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
       </svg>
-      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.3</span>
     </a>
     <nav class="site-nav" aria-label="Primary">
       <a href="how.html">Protocol</a>
@@ -44,7 +44,7 @@
     <p class="kicker">The protocol</p>
     <h1>Five hundred years of bookkeeping, <em>applied to agents.</em></h1>
     <p class="lede">
-      Seven ideas, no jargon left unexplained. When you are done, the
+      Eight ideas, no jargon left unexplained. When you are done, the
       <a href="demo.html">guided demo</a> runs the whole protocol in front of you — and the
       <a href="verify.html">verify page</a> lets you prove every claim with your own browser.
     </p>
@@ -55,11 +55,12 @@
       <span class="toc-label">On this page</span>
       <a href="#canonical">01 · Canonical JSON</a>
       <a href="#signatures">02 · Two signatures</a>
-      <a href="#reconcile">03 · Reconciliation</a>
-      <a href="#reversibility">04 · Reversibility</a>
-      <a href="#trust">05 · Trust arithmetic</a>
-      <a href="#proof">06 · Proof, limits</a>
-      <a href="#anatomy">07 · Receipt anatomy</a>
+      <a href="#settlement">03 · Bank settlement</a>
+      <a href="#reconcile">04 · Reconciliation</a>
+      <a href="#reversibility">05 · Reversibility</a>
+      <a href="#trust">06 · Trust arithmetic</a>
+      <a href="#proof">07 · Proof, limits</a>
+      <a href="#anatomy">08 · Receipt anatomy</a>
     </nav>
 
     <div class="doc-body">
@@ -124,17 +125,64 @@
           </svg>
           <p class="figure-cap">The agent and the merchant independently sign claims over the same action_id. Neither can forge the other's half.</p>
         </div>
+        <p>
+          Agreement is necessary, but it is not settlement. The next chapter follows the money.
+        </p>
+      </section>
+
+      <section class="chapter" id="settlement">
+        <h2><span class="chapter-num">03</span>Money moves only when the bank is told</h2>
+        <p>
+          A receipt is not permission to move money. For an order the agent calls the merchant
+          over real HTTP; for a refund or a rollback the merchant checks the order and sends a
+          <strong>signed settlement instruction</strong> to a separate bank service. The bank
+          re-verifies that signature, refuses double compensation, moves the wallet, and answers
+          with its own signed settlement receipt.
+        </p>
+        <p>
+          This is the difference between a merchant claiming “refunded” and a refund existing. The
+          agent signs what it <em>observed</em> — the wallet balance it actually saw — so a merchant
+          that skips the bank is caught by its own signed claim. No settlement receipt, no credit:
+          the mismatch becomes a public dispute instead of a quiet lie.
+        </p>
+        <div class="figure">
+          <svg viewBox="0 0 680 196" role="img" aria-label="Agent calls merchant, merchant instructs the bank, bank answers with a signed settlement" style="font-family:'JetBrains Mono',monospace">
+            <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5d686f"/></marker></defs>
+            <rect x="20" y="48" width="150" height="74" rx="12" fill="rgba(67,230,160,.06)" stroke="#43e6a0" stroke-opacity=".45"/>
+            <text x="95" y="77" text-anchor="middle" font-size="11.5" font-weight="600" fill="#43e6a0">AGENT</text>
+            <text x="95" y="95" text-anchor="middle" font-size="8.5" fill="#8b969e">observes the wallet</text>
+            <text x="95" y="109" text-anchor="middle" font-size="8.5" fill="#8b969e">signs the result</text>
+            <rect x="265" y="48" width="150" height="74" rx="12" fill="rgba(255,255,255,.03)" stroke="#2a343b"/>
+            <text x="340" y="77" text-anchor="middle" font-size="11.5" font-weight="600" fill="#c6d0d6">MERCHANT</text>
+            <text x="340" y="95" text-anchor="middle" font-size="8.5" fill="#8b969e">fulfills or lies</text>
+            <text x="340" y="109" text-anchor="middle" font-size="8.5" fill="#8b969e">signs its claim</text>
+            <rect x="510" y="48" width="150" height="74" rx="12" fill="rgba(142,201,255,.05)" stroke="#8ec9ff" stroke-opacity=".4"/>
+            <text x="585" y="77" text-anchor="middle" font-size="11.5" font-weight="600" fill="#8ec9ff">BANK</text>
+            <text x="585" y="95" text-anchor="middle" font-size="8.5" fill="#8b969e">verifies the instruction</text>
+            <text x="585" y="109" text-anchor="middle" font-size="8.5" fill="#8b969e">moves the wallet</text>
+            <path d="M172 85 H262" stroke="#5d686f" stroke-width="1.2" marker-end="url(#a4)"/>
+            <text x="217" y="76" text-anchor="middle" font-size="7.5" fill="#8b969e">order / refund</text>
+            <path d="M417 85 H507" stroke="#8ec9ff" stroke-opacity=".65" stroke-width="1.2" marker-end="url(#a4)"/>
+            <text x="462" y="76" text-anchor="middle" font-size="7.5" fill="#8ec9ff">signed instruction</text>
+            <path d="M508 112 C430 150, 250 150, 174 112" stroke="#8ec9ff" stroke-opacity=".55" stroke-width="1.1" fill="none" stroke-dasharray="4 3" marker-end="url(#a4)"/>
+            <text x="340" y="154" text-anchor="middle" font-size="8.5" fill="#8ec9ff">bank-signed settlement receipt</text>
+            <text x="340" y="180" text-anchor="middle" font-size="8.5" fill="#5d686f">both parties re-verify it · no settlement, no credit</text>
+          </svg>
+          <p class="figure-cap">The merchant cannot move money alone. The bank acts only on a merchant-signed instruction and answers with its own signature; the agent records the balance it observed.</p>
+        </div>
       </section>
 
       <section class="chapter" id="reconcile">
-        <h2><span class="chapter-num">03</span>Agreement reconciles — disagreement is a public dispute</h2>
+        <h2><span class="chapter-num">04</span>Agreement reconciles — disagreement is a public dispute</h2>
         <p>
-          The server compares the outcome fields <strong>both sides assert</strong>. If they agree,
+          The ledger compares the outcome fields <strong>both sides assert</strong>. If they agree,
           the receipt is <code>reconciled</code> — the only state a trust score rewards. If they
           differ, the receipt is <code>disputed</code>: the exact field-level disagreement is
-          attached to the receipt permanently, and nothing is hidden or overwritten. Crucially,
-          both signatures on a disputed receipt are still <strong>valid</strong> — a dispute is not
-          a broken signature, it is two intact signatures telling two different stories.
+          attached to the receipt permanently, and nothing is hidden or overwritten. The ledger
+          re-verifies both signatures before it journals anything; the merchant, the bank and the
+          buyer are separate services, and the ledger trusts none of them. Crucially, both
+          signatures on a disputed receipt are still <strong>valid</strong> — a dispute is not a
+          broken signature, it is two intact signatures telling two different stories.
         </p>
         <div class="figure">
           <svg viewBox="0 0 680 214" role="img" aria-label="Comparison splits into reconciled or disputed" style="font-family:'JetBrains Mono',monospace">
@@ -158,13 +206,14 @@
       </section>
 
       <section class="chapter" id="reversibility">
-        <h2><span class="chapter-num">04</span>Undo windows and the point of no return</h2>
+        <h2><span class="chapter-num">05</span>Undo windows and the point of no return</h2>
         <p>
           Every order is created in one of two reversibility classes, and the class is signed into
           the receipt itself. A <strong>compensable</strong> order keeps a 10-minute undo window.
           Rolling it back does not delete anything — the ledger only grows — instead a
-          <strong>compensation receipt</strong> is appended, itself double-signed and bound to the
-          original. The original stays visible forever, marked <code>rolled_back</code>.
+          <strong>compensation receipt</strong> is appended, itself double-signed, settled through
+          the bank and bound to the original. The original stays visible forever, marked
+          <code>rolled_back</code>.
         </p>
         <p>
           An <strong>instant</strong> order has no undo window at all: it settles immediately and
@@ -196,7 +245,7 @@
       </section>
 
       <section class="chapter" id="trust">
-        <h2><span class="chapter-num">05</span>Trust scores — computed, not claimed</h2>
+        <h2><span class="chapter-num">06</span>Trust scores — computed, not claimed</h2>
         <p>
           A merchant's trust score is derived from its receipts, and only reconciled receipts count
           in its favor. Disputed receipts drag the score down and flip a public flag. Rolled-back
@@ -214,25 +263,27 @@
       </section>
 
       <section class="chapter" id="proof">
-        <h2><span class="chapter-num">06</span>Proof without trust — and what it cannot do</h2>
+        <h2><span class="chapter-num">07</span>Proof without trust — and what it cannot do</h2>
         <p>
-          Every signing key is published on the <a href="ledger.html">ledger page</a> and via the
-          API. Given a receipt and the public keys, <strong>anyone</strong> — a person, another
-          agent, an auditor — can re-verify both signatures offline, forever. The server is not
-          trusted for this step; it is just one more copy of public data.
+          Every signing key — agent, both merchants and the settlement bank — is published on the
+          <a href="ledger.html">ledger page</a> and via the API. Given a receipt, a settlement and
+          the public keys, <strong>anyone</strong> — a person, another agent, an auditor — can
+          re-verify every signature offline, forever. The server is not trusted for this step; it
+          is just one more copy of public data.
         </p>
         <p>
           <strong>What this cannot do:</strong> matching signatures prove consistency, not truth. If
           the agent and the merchant lied in exactly the same way, the receipts would reconcile.
           That is why the agent's half covers buyer-verifiable outcomes — what physically arrived,
-          what the wallet actually did — which the merchant cannot forge. It is also why the
-          project is explicit about what a <em>simulation</em> is.
+          what the wallet actually did — which the merchant cannot forge. It is also why the site
+          labels the hosted demo merchants honestly and exposes the operator switch.
         </p>
         <div class="callout">
           <h3>Honest limitations</h3>
           <p>
-            Consistency, not truth. A dishonest merchant is simulated here — the point is that the
-            protocol catches the lie, not that it models every real attacker. And without durable
+            Consistency, not truth. The two merchants are hosted demo services on this deployment;
+            Cobalt Digital misbehaves on an explicit operator switch. The protocol layer — real HTTP
+            calls, signatures, bank settlement, the journal — is real. And without durable
             storage configured, each instance holds its own in-memory ledger and says so, rather
             than pretending otherwise.
           </p>
@@ -240,8 +291,8 @@
       </section>
 
       <section class="chapter" id="anatomy" style="border-bottom:0;margin-bottom:0;padding-bottom:16px;">
-        <h2><span class="chapter-num">07</span>Anatomy of a receipt — click any field</h2>
-        <p>A real receipt, field by field. Click a row to see what it means and who it protects.</p>
+        <h2><span class="chapter-num">08</span>Anatomy of a receipt — click any field</h2>
+        <p>A real receipt, field by field — including the bank settlement and the compensation pair. Click a row to see what it means and who it protects.</p>
         <div class="anatomy-grid">
           <table class="anat-table"><tbody id="anat-table"></tbody></table>
           <div class="anat-explain">

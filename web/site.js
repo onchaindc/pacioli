@@ -196,9 +196,10 @@ function claimBits(r) {
     };
   }
   if (r.action === 'refund') {
+    const bank = r.settlement ? ' · bank-certified' : ' · no settlement';
     return {
-      agent: 'received ' + money(a.observed && a.observed.wallet_credited),
-      site: 'refunded ' + money(s.responded && s.responded.wallet_credited),
+      agent: 'received ' + money(a.observed && a.observed.wallet_credited) + bank,
+      site: 'refunded ' + money(s.responded && s.responded.wallet_credited) + (r.settlement ? ' · settled' : ' · not settled'),
     };
   }
   return { agent: 'credited ' + money(a.observed && a.observed.wallet_credited), site: 'credited ' + money(s.responded && s.responded.wallet_credited) };
@@ -218,6 +219,12 @@ function receiptRowHtml(r, state, withActions) {
   const diff = r.status === 'disputed' && r.dispute && r.dispute[0]
     ? '<span class="bad">' + esc(fieldLabel(r.dispute[0].field)) + ': agent ' + esc(JSON.stringify(r.dispute[0].agent)) + ' / site ' + esc(JSON.stringify(r.dispute[0].site)) + '</span>'
     : '';
+  const comp = r.compensation
+    ? '<span class="comp-note ' + (r.status === 'rolled_back' ? 'good' : 'bad') + '">' +
+      (r.status === 'rolled_back'
+        ? 'rolled back — compensation double-signed' + (r.compensation.settlement ? ' · bank-certified' : '')
+        : 'rollback attempted — the merchant signed it, the bank never moved') + '</span>'
+    : '';
   let actions = '';
   if (withActions && r.action === 'order' && r.status === 'reconciled') {
     if (r.reversibility === 'compensable' && !hasCompensationFor(state, r.action_id)) {
@@ -229,9 +236,9 @@ function receiptRowHtml(r, state, withActions) {
   }
   return (
     '<div class="rrow-id">' + esc(r.action_id) + '<small>' + esc(r.action) + '</small></div>' +
-    '<div class="rrow-party">' + esc(merchantName(r.site)) + '<small>' + (r.site === 'honest' ? 'baseline merchant' : 'simulated merchant') + '</small></div>' +
+    '<div class="rrow-party">' + esc(merchantName(r.site)) + '<small>' + (r.site === 'honest' ? 'baseline merchant' : 'hosted merchant') + '</small></div>' +
     '<div class="rrow-item">' + itemText(r) + '<small>' + amountText(r) + ' · ' + timeAgo(r.timestamp) + '</small></div>' +
-    '<div class="rrow-claims"><span>agent · ' + esc(bits.agent) + '</span><span>site&nbsp; · ' + esc(bits.site) + '</span>' + diff + '</div>' +
+    '<div class="rrow-claims"><span>agent · ' + esc(bits.agent) + '</span><span>site&nbsp; · ' + esc(bits.site) + '</span>' + diff + comp + '</div>' +
     '<div class="rrow-status">' + statusPill(r) + '</div>' +
     (withActions ? '<div class="rrow-actions">' + actions + '</div>' : '<span class="rrow-open">›</span>')
   );
@@ -291,13 +298,21 @@ function wireRow(row, r, state) {
 async function receiptAction(act, id) {
   const out = await api(act, { action_id: id });
   if (out.error) { toast(out.error, 'err'); return out; }
-  toast(act === 'cancel'
-    ? id + ' rolled back — a compensation receipt was signed by both parties'
-    : 'Refund requested — checking what actually landed in the wallet', 'ok');
+  const receipt = out.receipt;
+  if (act === 'cancel') {
+    const compensated = !!(receipt && receipt.status === 'rolled_back');
+    toast(compensated
+      ? id + ' rolled back — the bank signed the compensation'
+      : 'Rollback attempted — no bank settlement; the attempt is now public evidence',
+      compensated ? 'ok' : 'err');
+  } else {
+    toast('Refund requested — checking what actually landed in the wallet', 'ok');
+  }
   const s = await loadState();
   if (s) {
     renderBanner(s);
-    if ($('#drawer') && $('#drawer').classList.contains('open')) openReceipt(id, s);
+    const nextId = (out.receipt && out.receipt.action_id) || id;
+    if ($('#drawer') && $('#drawer').classList.contains('open')) openReceipt(nextId, s);
     document.dispatchEvent(new CustomEvent('pacioli:refresh'));
   }
   return out;
@@ -384,6 +399,20 @@ function closeDrawer() {
   if (window.__drawerFocus && window.__drawerFocus.focus) window.__drawerFocus.focus();
 }
 
+function settlementHtml(settlement) {
+  if (!settlement) return '';
+  const ins = settlement.instruction || {};
+  return '<div class="d-section"><div class="d-label">bank settlement <span class="line"></span></div>' +
+    '<div class="settlement-box">' +
+      '<div class="settle-head"><span class="settle-title">' + esc((ins.kind || 'settle') + ' · ' + (ins.order || '')) + '</span>' +
+        '<span class="check" id="chk-settlement">checking…</span></div>' +
+      '<div class="settle-row"><span>credited to wallet</span><b>' + money(settlement.credited) + '</b></div>' +
+      '<div class="settle-row"><span>wallet after</span><b>' + money(settlement.wallet) + '</b></div>' +
+      '<div class="sig-line"><span class="k">bank_sig</span><code>' + esc(settlement.bank_sig) + '</code>' +
+        '<button class="copy" data-copy="' + esc(settlement.bank_sig) + '">copy</button></div>' +
+    '</div></div>';
+}
+
 async function openReceipt(id, state) {
   state = state || window.__pstate || await loadState();
   if (!state) { toast('Could not load the ledger', 'err'); return; }
@@ -415,6 +444,8 @@ async function openReceipt(id, state) {
   const bits = claimBits(r);
   const keyAgent = state.keys.agent.public_key;
   const keySite = state.keys[r.site].public_key;
+  const keyBank = state.keys.bank ? state.keys.bank.public_key : null;
+  const settlement = r.settlement || (r.compensation && r.compensation.settlement) || null;
   const canCompensate = r.action === 'order' && r.status === 'reconciled' && !hasCompensationFor(state, r.action_id);
   const actions =
     (canCompensate && r.reversibility === 'compensable' ? '<button class="btn btn-outline btn-sm" data-dact="cancel">Roll back</button>' : '') +
@@ -438,13 +469,16 @@ async function openReceipt(id, state) {
       '<div class="sig-line"><span class="k">site_sig</span><code>' + esc(r.site_sig) + '</code><button class="copy" data-copy="' + esc(r.site_sig) + '">copy</button></div>' +
     '</div></div>' +
     (r.compensation ? '<div class="d-section"><div class="d-label">compensation receipt <span class="line"></span></div>' +
-      '<div class="comp-box">This order was undone by a second double-signed pair, bound to <span class="mono">' + esc(r.action_id) + '</span>. The ledger never deletes — it appends.</div>' +
+      '<div class="comp-box">' + (r.status === 'rolled_back'
+        ? 'The merchant instructed the bank, the bank signed the settlement, and a second double-signed pair is bound to <span class="mono">' + esc(r.action_id) + '</span>. The ledger never deletes — it appends.'
+        : 'The merchant signed a credit it never instructed the bank to settle. The agent observed nothing arrive, so the failed rollback is public evidence — not a refund.') + '</div>' +
       '<div class="sig-block" style="margin-top:9px">' +
       '<div class="sig-line"><span class="k">agent_sig</span><code>' + esc(r.compensation.agent_sig) + '</code><span class="check" id="chk-comp-agent" style="margin-left:auto;font:500 9px var(--font-mono);color:var(--faint)">checking…</span></div>' +
       '<div class="sig-line"><span class="k">site_sig</span><code>' + esc(r.compensation.site_sig) + '</code><span class="check" id="chk-comp-site" style="margin-left:auto;font:500 9px var(--font-mono);color:var(--faint)">checking…</span></div>' +
       '</div></div>' : '') +
+    settlementHtml(settlement) +
     '<div class="d-section"><div class="d-label">offline verification <span class="line"></span></div>' +
-      '<p class="note">Both signatures are re-checked in this tab with WebCrypto against the published keys. No trust in the server is required.</p></div>' +
+      '<p class="note">Every signature the ledger carries — both claims, any compensation pair and any bank settlement — is re-checked in this tab with WebCrypto. No trust in the server is required.</p></div>' +
     '<div class="drawer-actions">' + actions + '</div>';
 
   drawer.querySelectorAll('[data-dact]').forEach(b => {
@@ -465,11 +499,14 @@ async function openReceipt(id, state) {
       await receiptAction(b.dataset.dact, r.action_id);
     };
   });
-  const [aOk, sOk, compA, compS] = await Promise.all([
+  const [aOk, sOk, compA, compS, bankOk] = await Promise.all([
     verifySig(keyAgent, r.agent_claim, r.agent_sig),
     verifySig(keySite, r.site_claim, r.site_sig),
     r.compensation ? verifySig(keyAgent, r.compensation.agent_claim, r.compensation.agent_sig) : Promise.resolve(true),
     r.compensation ? verifySig(keySite, r.compensation.site_claim, r.compensation.site_sig) : Promise.resolve(true),
+    settlement && keyBank
+      ? verifySig(keyBank, { instruction: settlement.instruction, wallet: settlement.wallet, credited: settlement.credited }, settlement.bank_sig)
+      : Promise.resolve(true),
   ]);
   const setCheck = (id, ok, short) => {
     const el = $(id);
@@ -482,6 +519,7 @@ async function openReceipt(id, state) {
   setCheck('#chk-site', sOk);
   setCheck('#chk-comp-agent', compA, true);
   setCheck('#chk-comp-site', compS, true);
+  setCheck('#chk-settlement', bankOk, true);
 }
 
 // ---------- command palette ----------
@@ -494,7 +532,7 @@ const PALETTE_ITEMS = [
   { section: 'Go to', label: 'Verify a receipt', desc: 'WebCrypto', href: 'verify.html' },
   { section: 'Go to', label: 'API', desc: 'endpoints + playground', href: 'api.html' },
   { section: 'Actions', label: 'Open newest dispute', desc: 'receipt drawer', action: 'dispute' },
-  { section: 'Actions', label: 'Toggle dishonest merchant', desc: 'simulation', action: 'flip' },
+  { section: 'Actions', label: 'Toggle Cobalt’s behavior', desc: 'operator switch', action: 'flip' },
   { section: 'Actions', label: 'Reset the public ledger', desc: 'clears receipts', action: 'reset' },
 ];
 let paletteOpen = false;
@@ -570,7 +608,7 @@ async function runPaletteItem(it) {
   if (it.href) { location.href = it.href; return; }
   if (it.action === 'flip') {
     const out = await api('flip', {});
-    toast(out.message || (out.flipped ? 'Dishonest merchant simulation on' : 'Simulation off'), out.flipped ? 'err' : 'ok');
+    toast(out.message || (out.flipped ? 'Cobalt Digital is dishonest now' : 'Cobalt Digital is honest again'), out.flipped ? 'err' : 'ok');
     await loadState();
     document.dispatchEvent(new CustomEvent('pacioli:refresh'));
   } else if (it.action === 'dispute') {
@@ -579,7 +617,7 @@ async function runPaletteItem(it) {
     if (d) openReceipt(d.action_id, s);
     else toast('No disputes on the ledger right now', 'ok');
   } else if (it.action === 'reset') {
-    if (!confirm('Reset the public ledger for everyone? Receipts and the simulation state are cleared; signing keys stay.')) return;
+    if (!confirm('Reset the public ledger for everyone? Receipts and the operator switch are cleared; signing keys stay.')) return;
     await api('reset', {});
     toast('Ledger reset — signing keys unchanged', 'ok');
     await loadState();

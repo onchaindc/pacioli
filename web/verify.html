@@ -19,7 +19,7 @@
         <path d="M10 22V10h7.4c2.3 0 3.9 1.4 3.9 3.6S19.7 17.2 17.4 17.2H13" stroke="#43e6a0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
         <circle cx="21.6" cy="22" r="2.2" fill="#43e6a0"/>
       </svg>
-      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.2</span>
+      <span class="brand-name">Pacioli</span><span class="brand-ver">v0.3</span>
     </a>
     <nav class="site-nav" aria-label="Primary">
       <a href="how.html">Protocol</a>
@@ -44,9 +44,10 @@
     <p class="kicker">Verify</p>
     <h1>Don’t trust this server. <em>Verify.</em></h1>
     <p class="lede">
-      Every receipt can be re-checked offline against the published public keys. This page does
-      it <strong>in your browser</strong> with WebCrypto — the same primitive behind HTTPS — over
-      canonical JSON rebuilt right here. No library, no server-side verification, no trust.
+      Every receipt can be re-checked offline against the published public keys — including the
+      bank's settlement proof whenever money moved. This page does it <strong>in your browser</strong>
+      with WebCrypto, over canonical JSON rebuilt right here. No library, no server-side
+      verification, no trust.
     </p>
   </section>
 
@@ -58,12 +59,12 @@
           <select id="receipt-select"></select>
         </label>
         <div class="verify-actions">
-          <button class="btn btn-primary" id="verify-btn">Verify both signatures</button>
+          <button class="btn btn-primary" id="verify-btn">Verify signatures</button>
           <button class="btn btn-outline" id="verify-all-btn">Verify every receipt</button>
           <button class="btn btn-outline-danger" id="tamper-btn">Run the tamper test</button>
         </div>
       </div>
-      <p class="note" id="pick-note">The verifier rebuilds the canonical form of each claim in this tab, then checks the 64-byte signature with <span class="mono">crypto.subtle.verify</span>.</p>
+      <p class="note" id="pick-note">The verifier rebuilds the canonical form of each claim in this tab, then checks the 64-byte signatures — agent, merchant, compensation and the settlement bank — with <span class="mono">crypto.subtle.verify</span>.</p>
     </div>
 
     <div class="verify-grid">
@@ -77,9 +78,15 @@
       </div>
     </div>
 
+    <div class="claim-box" id="settlement-box" hidden style="margin-top:14px">
+      <h3><span class="dot" style="background:var(--blue)"></span>bank_settlement — proof the money moved</h3>
+      <pre id="settlement-json" class="mono"></pre>
+    </div>
+
     <ul class="result-list">
       <li id="res-agent"><span>Agent signature</span><span class="badge badge-idle" id="badge-agent">idle</span></li>
       <li id="res-site"><span>Merchant signature</span><span class="badge badge-idle" id="badge-site">idle</span></li>
+      <li id="res-settlement" hidden><span>Bank settlement signature</span><span class="badge badge-idle" id="badge-settlement">idle</span></li>
       <li id="res-tamper" hidden><span>Tampered claim (one field altered)</span><span class="badge badge-idle" id="badge-tamper">idle</span></li>
     </ul>
 

@@ -1,8 +1,62 @@
 {
   "version": 2,
   "started_at": "2026-12-08T02:16:52.810Z",
-  "receipts": [],
+  "receipts": [
+    {
+      "action_id": "act_0001",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T02:16:55.092Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 2,
+        "price": 18
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0001",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:16:55.092Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 2,
+          "price": 18,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 2,
+          "wallet_debited": 18
+        }
+      },
+      "agent_sig": "9537d0772b21641041ef7b53c6a8d001cd7f09b03a76e83d95d5c4a262b4c664cd2f8da6a943fa65d7f96976d0ff611366cb3c5af0619a4f9b6af009d5395090",
+      "site_claim": {
+        "action_id": "act_0001",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:16:55.092Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 2,
+          "price": 18,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 2,
+          "settled": false
+        }
+      },
+      "site_sig": "0d4d962f23e178ada34cf24f15e6ac1437110d6ad84cd44d14b639239444ba7bcb615b741a3e8f981f5f51bd765a7bec2b932d8683c88a7d699771334331bae3",
+      "status": "reconciled"
+    }
+  ],
   "flipped": false,
-  "seq": 0,
-  "wallet": 100
+  "seq": 1,
+  "wallet": 82
 }

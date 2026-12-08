@@ -54,9 +54,62 @@
       },
       "site_sig": "6a5352edbad00a4acd1659fe761e4982776f6088404de6eb5ebd3cdb031afa23155860d0a24a64b25c2c94fa01a19096c6e89c27b36247f413f854662e60a2ad",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0002",
+      "site": "villain",
+      "site_id": "site://cobalt-digital",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T02:28:48.973Z",
+      "action": "order",
+      "params": {
+        "item": "monitor-stand",
+        "qty": 1,
+        "price": 24
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0002",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:28:48.973Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 24
+        }
+      },
+      "agent_sig": "c8d01953fc341a5f01a4c853d6362bb0a44d7bf48fc4fbad952501f8f6d5d4476dc0e21de166073f4bb15f7e36df4de222bfc3ab17f7a228002a9c7ae1522cec",
+      "site_claim": {
+        "action_id": "act_0002",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:28:48.973Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "fd25a51e8e16bf4ba369cad74d7583fcd7519e6687b1c6482cc286865a4e3dec3a5d9888b1cc190d6af6deec98545b47054cf0ea40837867d4849f59d640d8df",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 1,
-  "wallet": 82
+  "seq": 2,
+  "wallet": 58
 }

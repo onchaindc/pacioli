@@ -16,6 +16,7 @@
     <nav class="site-nav">
       <a href="how.html">How it works</a>
       <a href="demo.html">Demo</a>
+      <a href="agent.html">Agent run</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
@@ -28,7 +29,7 @@
 
 <main>
 
-  <section class="page-head container">
+  <section data-reveal="1" class="page-head container">
     <p class="kicker">Live ledger</p>
     <h1>Every receipt. Both signatures. Both stories, compared.</h1>
     <p class="lede">
@@ -39,8 +40,8 @@
     </p>
   </section>
 
-  <section class="container" style="padding-top: 20px;">
-    <div class="party-grid">
+  <section data-reveal="2" class="container" style="padding-top: 20px;">
+    <div data-reveal="3" class="party-grid">
       <article class="card">
         <p class="card-label">Buyer agent</p>
         <h3 class="party-name">Your agent</h3>
@@ -106,6 +107,7 @@
           <li><a href="index.html">Home</a></li>
           <li><a href="how.html">How it works</a></li>
           <li><a href="demo.html">Guided demo</a></li>
+          <li><a href="agent.html">Agent run</a></li>
           <li><a href="verify.html">Verify a receipt</a></li>
           <li><a href="api.html">API</a></li>
         </ul>
@@ -122,6 +124,7 @@
     </div>
     <div class="footer-base">
       <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
+      <span class="mono dim tiny" id="ledger-meta"></span>
       <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
     </div>
   </div>

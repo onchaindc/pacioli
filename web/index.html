@@ -16,6 +16,7 @@
     <nav class="site-nav">
       <a href="how.html">How it works</a>
       <a href="demo.html">Demo</a>
+      <a href="agent.html">Agent run</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
@@ -28,7 +29,7 @@
 
 <main>
 
-  <section class="hero container">
+  <section data-reveal="1" class="hero container">
     <div class="hero-grid">
       <div>
         <p class="kicker">Double-entry receipts for software agents</p>
@@ -45,39 +46,39 @@
         </div>
       </div>
       <div class="hero-figure" aria-hidden="true">
-        <svg width="420" height="330" viewBox="0 0 420 330" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <!-- receipt document -->
-          <rect x="70" y="24" width="280" height="282" rx="10" fill="#ffffff" stroke="#cfcabf"/>
-          <text x="94" y="56" font-family="Menlo, monospace" font-size="13" fill="#1b1d1f" font-weight="700">RECEIPT act_0001</text>
-          <text x="94" y="78" font-family="Menlo, monospace" font-size="10" fill="#686d72">merchant   site://meridian-supply</text>
-          <text x="94" y="96" font-family="Menlo, monospace" font-size="10" fill="#686d72">item       monitor stand × 1</text>
-          <text x="94" y="114" font-family="Menlo, monospace" font-size="10" fill="#686d72">price      $24 — wallet debited</text>
-          <line x1="94" y1="132" x2="326" y2="132" stroke="#e3e0d8"/>
-          <text x="94" y="152" font-family="Menlo, monospace" font-size="10" fill="#686d72">agent   ·  delivered 1, paid $24</text>
-          <text x="94" y="170" font-family="Menlo, monospace" font-size="10" fill="#686d72">merchant ·  delivered 1, settled</text>
-          <line x1="94" y1="188" x2="326" y2="188" stroke="#e3e0d8"/>
-          <line x1="94" y1="272" x2="326" y2="272" stroke="#e3e0d8"/>
+        <svg width="440" height="330" viewBox="0 0 440 330" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- receipt paper -->
+          <rect x="36" y="24" width="304" height="282" rx="10" fill="#ffffff" stroke="#cfcabf"/>
+          <text x="60" y="56" font-family="Menlo, monospace" font-size="13" fill="#1b1d1f" font-weight="700">RECEIPT act_0001</text>
+          <text x="60" y="78" font-family="Menlo, monospace" font-size="10" fill="#686d72">merchant  meridian-supply</text>
+          <text x="60" y="96" font-family="Menlo, monospace" font-size="10" fill="#686d72">item      monitor stand × 1</text>
+          <text x="60" y="114" font-family="Menlo, monospace" font-size="10" fill="#686d72">price     $24 — wallet debited</text>
+          <line x1="60" y1="132" x2="316" y2="132" stroke="#e3e0d8"/>
+          <text x="60" y="152" font-family="Menlo, monospace" font-size="10" fill="#686d72">agent    ·  delivered 1, paid $24</text>
+          <text x="60" y="170" font-family="Menlo, monospace" font-size="10" fill="#686d72">merchant ·  delivered 1, settled</text>
+          <line x1="60" y1="188" x2="316" y2="188" stroke="#e3e0d8"/>
+          <line x1="60" y1="272" x2="316" y2="272" stroke="#e3e0d8"/>
           <!-- reconciliation stamp -->
-          <rect x="94" y="212" width="150" height="30" rx="6" fill="#ecf4ef" stroke="#0d6b4f" stroke-dasharray="4 3"/>
-          <text x="112" y="232" font-family="Menlo, monospace" font-size="11" fill="#0d6b4f" font-weight="700">RECONCILED</text>
-          <!-- agent seal -->
-          <circle cx="288" cy="227" r="26" fill="#ecf4ef" stroke="#0d6b4f" stroke-width="1.5"/>
-          <text x="288" y="224" text-anchor="middle" font-family="Menlo, monospace" font-size="8" fill="#0d6b4f" font-weight="700">AGENT</text>
-          <text x="288" y="236" text-anchor="middle" font-family="Menlo, monospace" font-size="7" fill="#0d6b4f">signed</text>
-          <!-- merchant seal -->
-          <circle cx="288" cy="101" r="26" fill="#f7f6f3" stroke="#1b1d1f" stroke-width="1.5"/>
-          <text x="288" y="98" text-anchor="middle" font-family="Menlo, monospace" font-size="7.5" fill="#1b1d1f" font-weight="700">MERCHANT</text>
-          <text x="288" y="110" text-anchor="middle" font-family="Menlo, monospace" font-size="7" fill="#1b1d1f">signed</text>
-          <!-- connecting signature line -->
-          <path d="M 288 129 V 201" stroke="#cfcabf" stroke-dasharray="3 3"/>
-          <text x="94" y="294" font-family="Menlo, monospace" font-size="9" fill="#686d72">two signatures · one story · zero trust needed</text>
+          <rect x="60" y="212" width="150" height="30" rx="6" fill="#ecf4ef" stroke="#0d6b4f" stroke-dasharray="4 3"/>
+          <text x="78" y="232" font-family="Menlo, monospace" font-size="11" fill="#0d6b4f" font-weight="700">RECONCILED</text>
+          <text x="60" y="294" font-family="Menlo, monospace" font-size="9" fill="#686d72">two signatures · one story · zero trust</text>
+          <!-- seals sit beside the paper — they can never overlap the text -->
+          <line x1="340" y1="100" x2="362" y2="100" stroke="#cfcabf" stroke-dasharray="3 3"/>
+          <circle cx="392" cy="100" r="26" fill="#f7f6f3" stroke="#1b1d1f" stroke-width="1.5"/>
+          <text x="392" y="97" text-anchor="middle" font-family="Menlo, monospace" font-size="7.5" fill="#1b1d1f" font-weight="700">MERCHANT</text>
+          <text x="392" y="109" text-anchor="middle" font-family="Menlo, monospace" font-size="7" fill="#1b1d1f">signed</text>
+          <line x1="340" y1="227" x2="362" y2="227" stroke="#cfcabf" stroke-dasharray="3 3"/>
+          <circle cx="392" cy="227" r="26" fill="#ecf4ef" stroke="#0d6b4f" stroke-width="1.5"/>
+          <text x="392" y="224" text-anchor="middle" font-family="Menlo, monospace" font-size="8" fill="#0d6b4f" font-weight="700">AGENT</text>
+          <text x="392" y="236" text-anchor="middle" font-family="Menlo, monospace" font-size="7" fill="#0d6b4f">signed</text>
+          <path d="M 392 126 V 201" stroke="#cfcabf" stroke-dasharray="3 3"/>
         </svg>
       </div>
     </div>
   </section>
 
   <div class="container">
-    <div class="stat-strip">
+    <div data-reveal="2" class="stat-strip">
       <div class="stat"><b id="stat-receipts">—</b><span>receipts signed on this deployment</span></div>
       <div class="stat"><b class="red" id="stat-disputes">—</b><span>disputes caught in public</span></div>
       <div class="stat"><b id="stat-meridian">—</b><span>Meridian Supply trust score</span></div>
@@ -85,7 +86,7 @@
     </div>
   </div>
 
-  <section class="prose container">
+  <section data-reveal="3" class="prose container">
     <h2>The problem with agent commerce</h2>
     <p>
       An AI agent pays a website it has never dealt with before. The site reports success;
@@ -101,7 +102,7 @@
     </p>
   </section>
 
-  <section class="prose container">
+  <section data-reveal="4" class="prose container">
     <h2>The fix is five hundred years old</h2>
     <p>
       In 1494, Luca Pacioli codified double-entry bookkeeping: record every transaction from
@@ -117,7 +118,7 @@
     </p>
   </section>
 
-  <section class="container" style="padding-top: 48px;">
+  <section data-reveal="6" class="container" style="padding-top: 48px;">
     <div class="cards-3">
       <div class="card">
         <p class="card-label">Principle 01</p>
@@ -137,9 +138,9 @@
     </div>
   </section>
 
-  <section class="prose container">
+  <section data-reveal="5" class="prose container">
     <h2>How to use this site</h2>
-    <p>This site is a working protocol, not a mock-up. Four ways in, five minutes total:</p>
+    <p>This site is a working protocol, not a mock-up. Five ways in, five minutes total:</p>
     <ol class="use-list">
       <li>
         <a href="demo.html">
@@ -149,22 +150,29 @@
         </a>
       </li>
       <li>
-        <a href="ledger.html">
+        <a href="agent.html">
           <span class="use-n">2</span>
+          <span class="use-t">Send the agent on a shopping run</span>
+          <span class="use-d">No buttons — the agent reads trust evidence, plans a budget, buys, verifies every signature itself, and reacts when a merchant lies.</span>
+        </a>
+      </li>
+      <li>
+        <a href="ledger.html">
+          <span class="use-n">3</span>
           <span class="use-t">Watch the live ledger</span>
-          <span class="use-d">Every receipt, both signatures, both sides' claims — compared field by field.</span>
+          <span class="use-d">Every receipt, both signatures, both sides' claims — compared field by field, persisted across redeploys.</span>
         </a>
       </li>
       <li>
         <a href="verify.html">
-          <span class="use-n">3</span>
+          <span class="use-n">4</span>
           <span class="use-t">Verify a receipt yourself</span>
           <span class="use-d">In your browser, with WebCrypto, against published keys. Then break one on purpose with the tamper test.</span>
         </a>
       </li>
       <li>
         <a href="api.html">
-          <span class="use-n">4</span>
+          <span class="use-n">5</span>
           <span class="use-t">Drive the API directly</span>
           <span class="use-d">Software agents are first-class clients — the same endpoints the page uses, CORS open to all.</span>
         </a>
@@ -186,6 +194,7 @@
         <ul>
           <li><a href="how.html">How it works</a></li>
           <li><a href="demo.html">Guided demo</a></li>
+          <li><a href="agent.html">Agent run</a></li>
           <li><a href="ledger.html">Live ledger</a></li>
           <li><a href="verify.html">Verify a receipt</a></li>
           <li><a href="api.html">API</a></li>
@@ -203,6 +212,7 @@
     </div>
     <div class="footer-base">
       <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
+      <span class="mono dim tiny" id="ledger-meta"></span>
       <span>No blockchain · no wallet · no plugin — just signatures over canonical JSON</span>
     </div>
   </div>

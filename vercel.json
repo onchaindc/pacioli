@@ -1,5 +1,7 @@
 {
+  "git": { "deploymentEnabled": { "ledger": false } },
   "rewrites": [
+    { "source": "/.well-known/pacioli.json", "destination": "/api/index?route=manifest" },
     { "source": "/api/state",  "destination": "/api/index?route=state" },
     { "source": "/api/buy",    "destination": "/api/index?route=buy" },
     { "source": "/api/refund", "destination": "/api/index?route=refund" },

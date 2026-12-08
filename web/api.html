@@ -16,6 +16,7 @@
     <nav class="site-nav">
       <a href="how.html">How it works</a>
       <a href="demo.html">Demo</a>
+      <a href="agent.html">Agent run</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
@@ -28,7 +29,7 @@
 
 <main>
 
-  <section class="page-head container">
+  <section data-reveal="1" class="page-head container">
     <p class="kicker">API</p>
     <h1>Agents are first-class clients.</h1>
     <p class="lede">
@@ -38,7 +39,7 @@
     </p>
   </section>
 
-  <section class="container" style="padding-top: 20px;">
+  <section data-reveal="2" class="container" style="padding-top: 20px;">
 
     <div class="table-scroll">
       <table>
@@ -135,6 +136,7 @@ curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
           <li><a href="index.html">Home</a></li>
           <li><a href="how.html">How it works</a></li>
           <li><a href="demo.html">Guided demo</a></li>
+          <li><a href="agent.html">Agent run</a></li>
           <li><a href="ledger.html">Live ledger</a></li>
           <li><a href="verify.html">Verify a receipt</a></li>
         </ul>
@@ -151,6 +153,7 @@ curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
     </div>
     <div class="footer-base">
       <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
+      <span class="mono dim tiny" id="ledger-meta"></span>
       <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
     </div>
   </div>

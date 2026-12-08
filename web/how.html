@@ -16,6 +16,7 @@
     <nav class="site-nav">
       <a href="how.html">How it works</a>
       <a href="demo.html">Demo</a>
+      <a href="agent.html">Agent run</a>
       <a href="ledger.html">Ledger</a>
       <a href="verify.html">Verify</a>
       <a href="api.html">API</a>
@@ -28,7 +29,7 @@
 
 <main>
 
-  <section class="page-head container">
+  <section data-reveal="1" class="page-head container">
     <p class="kicker">How it works</p>
     <h1>Five hundred years of bookkeeping, applied to agents.</h1>
     <p class="lede">
@@ -38,7 +39,7 @@
     </p>
   </section>
 
-  <section class="chapter container">
+  <section data-reveal="2" class="chapter container">
     <h2><span class="chapter-num">01</span>Every claim is canonical JSON</h2>
     <p>
       A signature is only meaningful if both parties sign <strong>exactly the same bytes</strong>.
@@ -59,7 +60,7 @@
                                               one form, one byte string, one signature</pre>
   </section>
 
-  <section class="chapter container">
+  <section data-reveal="3" class="chapter container">
     <h2><span class="chapter-num">02</span>Both parties sign — different halves of the story</h2>
     <p>
       Each side signs a <strong>claim</strong> about the same transaction, from its own
@@ -104,7 +105,7 @@
     </div>
   </section>
 
-  <section class="chapter container">
+  <section data-reveal="4" class="chapter container">
     <h2><span class="chapter-num">03</span>Agreement reconciles — disagreement is a public dispute</h2>
     <p>
       The server compares the outcome fields <strong>both sides assert</strong>. If they agree,
@@ -140,7 +141,7 @@
     </div>
   </section>
 
-  <section class="chapter container">
+  <section data-reveal="5" class="chapter container">
     <h2><span class="chapter-num">04</span>Undo windows and the point of no return</h2>
     <p>
       Every order is created in one of two reversibility classes, and the class is signed into
@@ -181,7 +182,7 @@
     </div>
   </section>
 
-  <section class="chapter container">
+  <section data-reveal="6" class="chapter container">
     <h2><span class="chapter-num">05</span>Trust scores — computed, not claimed</h2>
     <p>
       A merchant's trust score is derived from its receipts, and only reconciled receipts count
@@ -194,7 +195,7 @@
     </div>
   </section>
 
-  <section class="chapter container">
+  <section data-reveal="6" class="chapter container">
     <h2><span class="chapter-num">06</span>Proof without trust</h2>
     <p>
       Every signing key is published on the <a href="ledger.html">ledger page</a> and via the
@@ -215,7 +216,7 @@
     </p>
   </section>
 
-  <section class="chapter container">
+  <section data-reveal="6" class="chapter container">
     <h2><span class="chapter-num">07</span>Anatomy of a receipt — click any field</h2>
     <p>A real receipt, field by field. Click a row to see what it means and who it protects.</p>
     <div class="anatomy-grid">
@@ -258,6 +259,7 @@
     </div>
     <div class="footer-base">
       <span><span class="serif">Pacioli</span> — two signatures, one story.</span>
+      <span class="mono dim tiny" id="ledger-meta"></span>
       <span>ECDSA P-256 over canonical JSON · WebCrypto-verifiable</span>
     </div>
   </div>

@@ -7,7 +7,7 @@ describing what happened — what was requested, what was delivered, what left t
 Matching signatures reconcile the transaction. Mismatched ones become a public,
 cryptographically verifiable dispute, and the merchant's trust score falls.
 
-**Live demo:** <https://pacioli-rosy.vercel.app> · **API:** `GET /api/state` (CORS: `*`)
+**Live demo:** <https://pacioli-rosy.vercel.app> · **API:** `GET /api/state` (CORS: `*`) · **Agent discovery:** `/.well-known/pacioli.json`
 
 Named after Luca Pacioli, the friar who codified double-entry bookkeeping in 1494.
 Double entry made commerce auditable by forcing every transaction to be recorded from
@@ -55,6 +55,10 @@ HTTPS, JSON, ECDSA signatures, and a public API. No blockchain, no custom wallet
    the resulting receipt can never be undone.
 4. **Roll back** any reversible order inside the undo window — the compensation receipt is
    itself double-signed.
+5. **Send the agent on a run** (the *Agent run* page) — no buttons: the buyer agent reads the
+   trust evidence first, plans a budget, executes orders over the API, verifies every
+   signature locally in the browser, blacklists a merchant the moment its story contradicts
+   the observed facts, and files a mission report.
 
 ## API
 
@@ -64,8 +68,9 @@ HTTPS, JSON, ECDSA signatures, and a public API. No blockchain, no custom wallet
 | `POST /api/buy` | `{ site, item, qty, irreversible?, confirm? }` | A receipt — or a refusal awaiting explicit confirmation |
 | `POST /api/refund` | `{ action_id }` | A refund receipt, signed by both parties |
 | `POST /api/cancel` | `{ action_id }` | Rollback within the undo window, as a double-signed compensation receipt |
-| `POST /api/flip` | — | Toggles the simulated dishonest merchant |
-| `POST /api/reset` | — | Fresh ledger and new key pairs |
+| `POST /api/flip` | — | Toggles the simulated dishonest merchant (operator test harness) |
+| `POST /api/reset` | — | Fresh ledger; signing keys unchanged |
+| `GET /.well-known/pacioli.json` | — | Machine-readable capability document: protocol, endpoints, catalog, live trust scores, keys, verification recipe |
 
 `site` is `honest` (Meridian Supply) or `villain` (Cobalt Digital); the short keys are the
 stable API identifiers, the display names live in the interface. The catalog is
@@ -121,6 +126,28 @@ console.log(r.action_id, r.status, {
 A dispute is not a failed signature: `agentOk` and `siteOk` are both `true` even when the
 receipt is disputed. The two signatures are valid — they simply describe different worlds.
 
+## Durable ledger
+
+The ledger is **not** in-memory: state lives in `state.json` on the `ledger` branch of this
+repository, and every mutation is one commit to that branch — the git history is the
+append-only audit journal. Writes use the GitHub contents API with SHA-based optimistic
+concurrency (a losing writer re-applies its mutation on the fresh state), and reads are
+conditional GETs with a short per-instance micro-cache.
+
+Signing keys are derived deterministically from the deployment secret with HKDF
+(SHA-256, per-identity salts) — no private key is ever stored in the repository or the
+ledger state. Because the keys are a pure function of the secret, they are identical on
+every cold start and every instance; rotating the secret rotates the demo keys.
+
+**Activation (one environment variable).** Without it the app runs on ephemeral per-instance
+state and reports `durable: false` in every snapshot and in the site footer. To persist:
+
+1. Create a fine-grained personal access token with **Contents: read & write** on
+   `onchaindc/pacioli` only (nothing else).
+2. Add it to the Vercel project as `GITHUB_TOKEN` (all environments).
+3. Redeploy. The footer switches to *persistent ledger · rev …*, and receipts survive
+   cold starts, redeploys and instances.
+
 ## End-to-end tests
 
 ```bash
@@ -137,11 +164,12 @@ re-verification of every receipt.
 
 ```
 api/index.js    the entire protocol — one zero-dependency serverless function
-server.js       local dev server (same handler, same routes)
-web/            the site: home, how-it-works, guided demo, live ledger, in-browser
-                verifier (WebCrypto), API docs — six static pages, shared design system
+server.js       local dev server (same handler, same routes, same manifest route)
+web/            the site: home, how-it-works, guided demo, agent run, live ledger,
+                in-browser verifier (WebCrypto), API docs — seven static pages,
+                one shared design system
 smoke.js        end-to-end test suite
-vercel.json     route table
+vercel.json     route table (API + agent discovery manifest)
 ```
 
 ## Deployment
@@ -156,15 +184,14 @@ push to `main` redeploys.
   not that the story is true. If agent and merchant collude, receipts reconcile — that is
   why the agent also signs buyer-verifiable outcomes (what arrived, what left the wallet),
   which the merchant cannot forge.
-- **In-memory state.** The demo ledger lives in the serverless function's memory. A cold
-  start produces a fresh ledger and new keys; very light traffic usually stays on one warm
-  instance, but the demo makes no durability promises.
+- **Ephemeral until activated.** Without `GITHUB_TOKEN` each serverless instance holds its
+  own in-memory copy of the ledger (the snapshot and the site footer say so honestly). With
+  it, state is shared and permanent — see *Durable ledger* above.
 - **The dishonest merchant is a simulation**, triggered by an explicit toggle — the point
   is to show that the protocol catches the lie, not to model real attackers.
 
 ## Roadmap
 
-- Durable ledger (SQLite / KV) so state survives cold starts and instances
 - An agent SDK (sign / verify / submit) so third-party agents can publish their own receipts
 - Receipt chains that outlive single sites, so an agent's history travels with it
 - Dispute arbitration hooks for third-party attesters

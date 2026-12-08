@@ -75,9 +75,17 @@ const STEPS = [
   },
 ];
 
+let stepsHash = '';
 function renderSteps() {
+  // rebuild ONLY when progress actually changed — the poll must never re-render
+  // under the cursor (that was the "buttons appearing and disappearing" bug)
+  const dones = STEPS.map(s => s.done(state));
+  const activeIdx = dones.indexOf(false);
+  const hash = JSON.stringify([dones, activeIdx]);
+  if (hash === stepsHash) return;
+  stepsHash = hash;
+
   const wrap = $('#tour-steps');
-  const activeIdx = STEPS.findIndex(s => !s.done(state));
   wrap.innerHTML = '';
   STEPS.forEach((st, i) => {
     const isDone = st.done(state);
@@ -98,10 +106,11 @@ function renderSteps() {
     const done = document.createElement('div');
     done.className = 'step-card tour-complete';
     done.innerHTML =
-      '<div class="step-head"><span class="step-no">COMPLETE</span><h3>Tour complete — now prove it</h3></div>' +
+      '<div class="step-head"><span class="step-no">COMPLETE</span><h3>Tour complete — now let go</h3></div>' +
       '<p>The ledger now holds every important situation: reconciled orders, a compensation receipt, a human-confirmed instant order, and two public disputes. Finish the story:</p>' +
-      '<p style="margin-bottom:0"><a class="btn btn-primary btn-sm" href="verify.html">Verify the disputed receipts yourself</a> ' +
-      '<a class="btn btn-outline btn-sm" href="ledger.html">Inspect the full ledger</a></p>';
+      '<p style="margin-bottom:0"><a class="btn btn-primary btn-sm" href="agent.html">Send the agent on an autonomous run</a> ' +
+      '<a class="btn btn-outline btn-sm" href="verify.html">Verify the disputed receipts</a> ' +
+      '<a class="btn btn-outline btn-sm" href="ledger.html">Inspect the ledger</a></p>';
     wrap.appendChild(done);
   }
 }

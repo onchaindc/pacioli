@@ -1,39 +1,5 @@
 // Pacioli verify — re-verify receipts IN THE BROWSER with WebCrypto, then break one
-// on purpose. Identical canonical JSON rules as the server (sorted keys, ints only).
-
-// ---------- canonical JSON (same rules as api/index.js) ----------
-const canon = (v) => {
-  if (v === null || typeof v === 'boolean') return JSON.stringify(v);
-  if (typeof v === 'number') {
-    if (!Number.isInteger(v)) throw new TypeError('canonical JSON: floats are forbidden');
-    return String(v);
-  }
-  if (typeof v === 'string') return JSON.stringify(v);
-  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
-  if (typeof v === 'object') {
-    return '{' + Object.keys(v)
-      .filter(k => v[k] !== undefined)
-      .sort()
-      .map(k => JSON.stringify(k) + ':' + canon(v[k]))
-      .join(',') + '}';
-  }
-  throw new TypeError('canonical JSON: unsupported type');
-};
-
-const hexToBytes = (hex) => new Uint8Array(hex.match(/../g).map(h => parseInt(h, 16)));
-
-async function verifySig(spkiHex, claim, sigHex) {
-  try {
-    const key = await crypto.subtle.importKey(
-      'spki', hexToBytes(spkiHex),
-      { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']
-    );
-    const data = new TextEncoder().encode(canon(claim));
-    return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, hexToBytes(sigHex), data);
-  } catch (e) {
-    return false;
-  }
-}
+// on purpose. The canonical JSON + WebCrypto verification helpers live in site.js.
 
 // ---------- state ----------
 let state = null;

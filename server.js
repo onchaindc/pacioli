@@ -18,6 +18,7 @@ const MIME = {
 http.createServer(async (req, res) => {
   const u = new URL(req.url, 'http://localhost');
   if (u.pathname === '/api' || u.pathname.startsWith('/api/')) return handler(req, res);
+  if (u.pathname === '/.well-known/pacioli.json') return handler(req, res); // agent discovery, same as Vercel
   let p = decodeURIComponent(u.pathname);
   if (p === '/') p = '/index.html';
   const file = path.join(WEB, path.normalize(p));

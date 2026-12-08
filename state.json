@@ -1,8 +1,62 @@
 {
   "version": 2,
   "started_at": "2026-12-08T07:13:55.716Z",
-  "receipts": [],
+  "receipts": [
+    {
+      "action_id": "act_0001",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T07:23:12.064Z",
+      "action": "order",
+      "params": {
+        "item": "webcam",
+        "qty": 1,
+        "price": 12
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0001",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T07:23:12.064Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 12
+        }
+      },
+      "agent_sig": "4c1e3bfca882896a9dea591f36dc5d3c9c3cea571be5588650fd436d83604d7959e4e20e984018cadc04b5f619969ed13d6fb9503e0ad58e343e2cfe69591925",
+      "site_claim": {
+        "action_id": "act_0001",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T07:23:12.064Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "0671dd7d667a06ae2e4b217b25dcc1293a0f03e65568f0cd7f29e0374ffdb17e4ffd29f0fd691576a4efc07afc059d975cddb3a3703e4971ef045d7911d5e961",
+      "status": "reconciled"
+    }
+  ],
   "flipped": false,
-  "seq": 0,
-  "wallet": 100
+  "seq": 1,
+  "wallet": 88
 }

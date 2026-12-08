@@ -1,10 +1,12 @@
 {
   "name": "pacioli",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Double-entry bookkeeping for the agentic web — double-signed receipts, live reconciliation, public dispute flags, reversibility classes.",
+  "description": "Double-entry bookkeeping for the agentic web — double-signed receipts, live reconciliation, public dispute flags, reversibility classes, bank-settled refunds.",
   "scripts": {
+    "dev": "node server.js",
     "start": "node server.js",
+    "build": "node scripts/build-check.js",
     "smoke": "node smoke.js"
   },
   "engines": {

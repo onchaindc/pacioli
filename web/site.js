@@ -132,7 +132,8 @@ function receiptRowHtml(r, withActions) {
     siteTxt = 'delivered ' + (s.responded ? s.responded.delivered_qty : '?') +
       ', settled ' + (s.responded ? (s.responded.settled ? 'yes' : 'no') : '?');
   } else if (r.action === 'refund') {
-    agentTxt = 'refund received: $' + (a.observed ? a.observed.wallet_credited : '?');
+    agentTxt = 'refund received: $' + (a.observed ? a.observed.wallet_credited : '?') +
+      (r.settlement ? ' · bank-certified' : '');
     siteTxt = 'refund issued: $' + (s.responded ? s.responded.wallet_credited : '?');
   }
   const paramsTxt = r.action === 'order'
@@ -148,7 +149,9 @@ function receiptRowHtml(r, withActions) {
     ) + '</div>';
   }
   if (r.compensation) {
-    detail += '<div class="comp-note">rolled back — compensation receipt double-signed</div>';
+    detail += '<div class="comp-note">' + (r.status === 'rolled_back'
+      ? 'rolled back — compensation receipt double-signed' + (r.compensation.settlement ? ' · bank-certified' : '')
+      : 'rollback attempted — the merchant signed it, the bank never moved') + '</div>';
   }
   let btns = '';
   if (withActions && r.action === 'order' && r.status === 'reconciled') {

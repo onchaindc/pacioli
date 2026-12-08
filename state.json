@@ -107,9 +107,62 @@
       },
       "site_sig": "5a70848229800d8bc6eb45d1f6ef7a6e9cf0027b1e69c71357fe303625dc4fa3b77de0001689afdf639e62c0d07e1ef16f1e2ccc486b1252855ef11e571c3152",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0003",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T02:26:11.836Z",
+      "action": "order",
+      "params": {
+        "item": "webcam",
+        "qty": 1,
+        "price": 12
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0003",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:26:11.836Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 12
+        }
+      },
+      "agent_sig": "fc8709acb0e0d2e3202dd8c6353c95b3862660eb115000488b085179874f7358d067fc473685431d1f1ef1d9e0d2c1815d9911d81157aff75b8e588c1683954f",
+      "site_claim": {
+        "action_id": "act_0003",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:26:11.836Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "61f8deb729a772dc193d3bed667dbb16e1408bfb5e43afcaec2055ecbff6e7903e64b19ba3c4760687e42935fb298cb2caefa01d083be36310ac1cbe25c3ca09",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 2,
-  "wallet": 67
+  "seq": 3,
+  "wallet": 55
 }

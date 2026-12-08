@@ -12,6 +12,10 @@
   --purple: #b48cff;
 }
 * { box-sizing: border-box; }
+/* Author display rules (flex on .modal-overlay, inline-block on .badge) would
+   otherwise beat the UA's [hidden] { display:none } and leave the refusal modal
+   permanently on screen, blocking the whole page. */
+[hidden] { display: none !important; }
 body {
   margin: 0;
   background: radial-gradient(1200px 800px at 80% -10%, #141b2e 0%, var(--bg) 55%);

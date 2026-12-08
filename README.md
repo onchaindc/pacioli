@@ -76,10 +76,6 @@ console.log("agent signature verifies:", ok);
 '
 ```
 
-Note: the snippet above serializes with `JSON.stringify` — the claims are constructed
-with stable key order on both sides, and the server-side verifier uses canonical JSON
-(sorted keys). For external verification of arbitrary key orders, sort keys first.
-
 ## Receipt schema
 
 ```json

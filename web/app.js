@@ -162,11 +162,13 @@ $('#irrev').onclick = async () => {
 
 $('#refusal-cancel').onclick = () => {
   $('#refusal-overlay').hidden = true;
+  pendingIrreversible = null;
   toast('refused — undo window preserved', 'ok');
 };
 
 $('#refusal-proceed').onclick = async () => {
   $('#refusal-overlay').hidden = true;
+  if (!pendingIrreversible) return; // no pending request — nothing to sign
   const out = await api('buy', { ...pendingIrreversible, irreversible: true, confirm: true });
   if (out.receipt) toast(out.receipt.action_id + ' signed — permanent, no undo window', 'ok');
   else toast(out.error || 'error', 'err');

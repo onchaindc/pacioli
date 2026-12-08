@@ -513,9 +513,55 @@
       },
       "site_sig": "fe81a992a64ffacd229eee120e0c9c3644f8f9981a87ea047e3f8fd419c37eae4948b4958b0b873642a11883deb75cdcfb3fc25a9c3b6f534c833bbc4d6e80b8",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_000b",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T14:47:04.072Z",
+      "action": "refund",
+      "params": {
+        "order": "act_0009",
+        "amount": 12
+      },
+      "reversibility": "irreversible",
+      "agent_claim": {
+        "action_id": "act_000b",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "refund",
+        "timestamp": "2026-12-08T14:47:04.072Z",
+        "params": {
+          "order": "act_0009",
+          "amount": 12
+        },
+        "observed": {
+          "refund_issued": true,
+          "wallet_credited": 12
+        }
+      },
+      "agent_sig": "a38b2f622a2d7b71f9ece425c91f722f992e5269e99f5e26bdcd8fa770038d805c154b8f762ed260a0ffc4204209b8d8a2947693d085412401a5ff46d1fc5c56",
+      "site_claim": {
+        "action_id": "act_000b",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://demo-buyer",
+        "action": "refund",
+        "timestamp": "2026-12-08T14:47:04.072Z",
+        "params": {
+          "order": "act_0009",
+          "amount": 12
+        },
+        "responded": {
+          "refund_issued": true,
+          "wallet_credited": 12
+        }
+      },
+      "site_sig": "e63eed5de793e6c7e770131f4c3f72f1b5ca8c56311ffa957f10817931431120ab2aef1537ced9fa65e811e8a844ef1cfd3312767ead19aa92439e7682ab5c24",
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 10,
-  "wallet": 37
+  "seq": 11,
+  "wallet": 49
 }

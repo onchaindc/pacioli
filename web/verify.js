@@ -50,13 +50,19 @@ function renderPicker() {
 
 function pick() {
   currentSel = $('#receipt-select').value || null;
-  current = state.receipts.find(r => r.action_id === currentSel) || null;
+  const next = state.receipts.find(r => r.action_id === currentSel) || null;
+  // signatures of a given receipt never change — keep verification results unless
+  // the selection itself moved (signatures are immutable; sig_ok cannot flip for
+  // the same receipt while keys are stable)
+  const selectionChanged = !next || !current || current.action_id !== next.action_id;
+  current = next;
   if (!current) {
     $('#agent-claim').textContent = '// no receipt selected';
     $('#site-claim').textContent = '// no receipt selected';
+    if (selectionChanged) resetBadges();
     return;
   }
-  resetBadges();
+  if (selectionChanged) resetBadges();
   renderClaims();
 }
 

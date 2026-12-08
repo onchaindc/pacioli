@@ -54,9 +54,69 @@
       },
       "site_sig": "6c6076ee7edd309b981cd7e3bda37921b2444822d41efcbb0bfacdac05233baa4dd0a5c6b716679a5768a8c403ceba3ce26ccfa25a99edbfc264108a8170e19c",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0002",
+      "site": "villain",
+      "site_id": "site://cobalt-digital",
+      "agent_id": "agent://demo-buyer",
+      "timestamp": "2026-12-08T02:29:10.940Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 1,
+        "price": 9
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0002",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:29:10.940Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 0,
+          "wallet_debited": 9
+        }
+      },
+      "agent_sig": "8eb0c2f339cca0bb792dc4a261a36dc48436562ed72b8d0cc601e7cc4e4572618cabed3c92c8607e8bf591928316d255def8b03a4968de6f45bbf70e0a1a9723",
+      "site_claim": {
+        "action_id": "act_0002",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://demo-buyer",
+        "action": "order",
+        "timestamp": "2026-12-08T02:29:10.940Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "0687d5f1e8cb468cbbc3e59dabb74e5c2c80d4916d2f0c1d3bc606ce4c93d9ec4a451414150e8a8d0744e4eddae8d51375b18f32a627f245d487f57f59c8bd77",
+      "status": "disputed",
+      "dispute": [
+        {
+          "field": "delivered_qty",
+          "agent": 0,
+          "site": 1
+        }
+      ]
     }
   ],
   "flipped": true,
-  "seq": 1,
-  "wallet": 76
+  "seq": 2,
+  "wallet": 67
 }

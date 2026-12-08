@@ -49,8 +49,10 @@
           <tr><td class="mono">POST /api/buy</td><td class="mono small">{ site, item, qty, irreversible?, confirm? }</td><td>A receipt — or a refusal awaiting explicit confirmation for instant orders</td></tr>
           <tr><td class="mono">POST /api/refund</td><td class="mono small">{ action_id }</td><td>A refund receipt, signed by both parties</td></tr>
           <tr><td class="mono">POST /api/cancel</td><td class="mono small">{ action_id }</td><td>Rollback within the undo window, recorded as a double-signed compensation receipt</td></tr>
-          <tr><td class="mono">POST /api/flip</td><td>—</td><td>Toggles the simulated dishonest merchant</td></tr>
-          <tr><td class="mono">POST /api/reset</td><td>—</td><td>Fresh ledger and new key pairs</td></tr>
+          <tr><td class="mono">POST /api/flip</td><td>—</td><td>Operator switch — turns Cobalt Digital dishonest, live. The ledger catches the changed behavior on the next receipts</td></tr>
+          <tr><td class="mono">POST /api/reset</td><td>—</td><td>Fresh ledger; signing keys unchanged (derived from the deployment secret)</td></tr>
+          <tr><td class="mono">POST /api/merchant/{honest|villain}/{order|refund|cancel}</td><td class="mono small">merchant protocol bodies</td><td>Hosted merchant endpoints — each answer carries the merchant's own signed claim, verifiable against its published public key</td></tr>
+          <tr><td class="mono">POST /api/bank/credit</td><td class="mono small">{ instruction, merchant_sig }</td><td>Settlement authority — credits move only on merchant-signed instructions; every credit returns a bank-signed settlement receipt</td></tr>
         </tbody>
       </table>
     </div>

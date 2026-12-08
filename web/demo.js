@@ -38,8 +38,8 @@ const STEPS = [
     done: (s) => s.receipts.some(r => r.action === 'order' && r.reversibility === 'irreversible' && r.status === 'reconciled'),
   },
   {
-    title: 'Turn the merchant dishonest',
-    do: 'Enable the simulation, then buy another USB-C cable from Cobalt Digital.',
+    title: 'Turn the merchant dishonest — live',
+    do: 'Press the operator switch to turn Cobalt Digital dishonest, then buy another USB-C cable from Cobalt.',
     watch: [
       'Cobalt now ships fewer items than paid for — and signs its own lie.',
       'The receipt turns DISPUTED: two valid signatures, two different stories. The exact mismatch (delivered quantity) is attached in public.',

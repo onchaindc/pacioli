@@ -53,7 +53,54 @@
         }
       },
       "site_sig": "8038c9621e69be55d92d5ed4e7f162727032e9e230364e33c0356f36cb9070c1f696b986082b499f56c2fc585d6ba75affb6ba56bb70959224bf8cb711d2394e",
-      "status": "reconciled"
+      "status": "rolled_back",
+      "compensation": {
+        "action": "cancel",
+        "agent_claim": {
+          "action_id": "act_0001-9f4f",
+          "site_id": "site://meridian-supply",
+          "agent_id": "agent://atlas-buyer",
+          "action": "cancel",
+          "timestamp": "2026-12-09T00:12:51.732Z",
+          "params": {
+            "order": "act_0001-9f4f",
+            "refund": 18
+          },
+          "observed": {
+            "cancelled": true,
+            "wallet_credited": 18
+          }
+        },
+        "agent_sig": "83bb522aa423c12297e8a2a41958406b8186b12bd4926a6a46625b531e64a837eb85245d3200dfc4df2d27b1dc8432e4d3fa7ca588ab644348de10ef65971fd2",
+        "site_claim": {
+          "action_id": "act_0001-9f4f",
+          "site_id": "site://meridian-supply",
+          "agent_id": "agent://atlas-buyer",
+          "action": "cancel",
+          "timestamp": "2026-12-09T00:12:51.727Z",
+          "params": {
+            "order": "act_0001-9f4f",
+            "refund": 18
+          },
+          "responded": {
+            "cancelled": true,
+            "wallet_credited": 18
+          }
+        },
+        "site_sig": "4d04e7f9352531f489bc0449ac935e818c7772d51488559c8d87347835b237aaa68a5c9e7341b1188e68abebe4e182a675831e1a92f1f97ed5468ec44304fe4b",
+        "settlement": {
+          "instruction": {
+            "action": "settle",
+            "order": "act_0001-9f4f",
+            "kind": "cancel",
+            "amount": 18,
+            "merchant": "honest"
+          },
+          "wallet": 55,
+          "credited": 18,
+          "bank_sig": "f23be2cc0e76e9a2f818631c879f3dece69ba3040f56f4524101a440e6a4793dfb0d065fb9807823d650424b7a74d5783ffca69e429f127e667812a466eac337"
+        }
+      }
     },
     {
       "action_id": "act_0002-a0ea",

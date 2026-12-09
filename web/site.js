@@ -25,6 +25,27 @@ const FIELD_LABELS = {
 const merchantName = (short) => (MERCHANTS[short] || {}).name || short;
 const merchantInitials = (short) => (MERCHANTS[short] || {}).initials || '??';
 const fieldLabel = (f) => FIELD_LABELS[f] || String(f).replace(/_/g, ' ');
+
+// one icon set for the desktop nav and the mobile tab bar
+const NAV_ICONS = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
+  how: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3z"/></svg>',
+  demo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1.2 13H7.2L6 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>',
+  agent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4.5M9.5 4.5h5"/><circle cx="9.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></svg>',
+  ledger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg>',
+  verify: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 9.7"/></svg>',
+  api: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/></svg>',
+};
+// nav links get icon + label (mobile tab bar reuses the same map)
+(function decorateNav() {
+  const map = { 'index.html': 'home', 'how.html': 'how', 'demo.html': 'demo', 'agent.html': 'agent', 'ledger.html': 'ledger', 'verify.html': 'verify', 'api.html': 'api' };
+  document.querySelectorAll('.site-nav a').forEach(a => {
+    const key = map[a.getAttribute('href')];
+    if (!key || a.querySelector('.nav-ico')) return;
+    const label = a.textContent;
+    a.innerHTML = '<span class="nav-ico" aria-hidden="true">' + NAV_ICONS[key] + '</span><span>' + esc(label) + '</span>';
+  });
+})();
 const setText = (sel, v) => { const el = typeof sel === 'string' ? $(sel) : sel; if (el && el.textContent !== String(v)) el.textContent = v; };
 const money = (n) => '$' + Number(n || 0).toLocaleString('en-US');
 const shortHex = (hex, n = 12) => String(hex || '').slice(0, n) + '…';
@@ -533,7 +554,8 @@ const PALETTE_ITEMS = [
   { section: 'Go to', label: 'API', desc: 'endpoints + playground', href: 'api.html' },
   { section: 'Actions', label: 'Open newest dispute', desc: 'receipt drawer', action: 'dispute' },
   { section: 'Actions', label: 'Toggle Cobalt’s behavior', desc: 'operator switch', action: 'flip' },
-  { section: 'Actions', label: 'Reset the public ledger', desc: 'clears receipts', action: 'reset' },
+  { section: 'Actions', label: 'Toggle light / dark theme', desc: 'appearance', action: 'theme' },
+  { section: 'Actions', label: 'Reset the public ledger', desc: 'operator only', action: 'reset' },
 ];
 let paletteOpen = false;
 
@@ -616,14 +638,53 @@ async function runPaletteItem(it) {
     const d = s && [...s.receipts].reverse().find(r => r.status === 'disputed');
     if (d) openReceipt(d.action_id, s);
     else toast('No disputes on the ledger right now', 'ok');
+  } else if (it.action === 'theme') {
+    const btn = document.querySelector('.theme-btn');
+    if (btn) btn.click();
   } else if (it.action === 'reset') {
     if (!confirm('Reset the public ledger for everyone? Receipts and the operator switch are cleared; signing keys stay.')) return;
-    await api('reset', {});
+    const out = await api('reset', {});
+    if (out && out.ok === false) {
+      toast('Reset is operator-only on this deployment (it wipes the public ledger). You don’t need it — every page adapts to the current ledger state.', '');
+      return;
+    }
     toast('Ledger reset — signing keys unchanged', 'ok');
     await loadState();
     document.dispatchEvent(new CustomEvent('pacioli:refresh'));
   }
 }
+
+// ---------- theme (light / dark) ----------
+// The pre-paint choice lives inline in each page's <head> so there is no flash;
+// this module owns the toggle button, the palette action and the meta color.
+const THEME_META = { light: '#f3f6f4', dark: '#07090b' };
+function applyTheme(next) {
+  if (next !== 'light' && next !== 'dark') return;
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('pacioli-theme', next); } catch (e) { /* private mode */ }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', THEME_META[next]);
+  const btn = document.querySelector('.theme-btn');
+  if (btn) {
+    btn.innerHTML = next === 'light' ? NAV_ICONS._moon : NAV_ICONS._sun;
+    btn.setAttribute('aria-label', next === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
+  }
+}
+NAV_ICONS._sun = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>';
+NAV_ICONS._moon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></svg>';
+(function initThemeToggle() {
+  const host = document.querySelector('.header-actions');
+  if (!host) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'theme-btn';
+  btn.addEventListener('click', () => {
+    applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+    PacioliMobile && PacioliMobile.buzz && PacioliMobile.buzz(8);
+  });
+  host.insertBefore(btn, host.firstChild);
+  applyTheme(document.documentElement.dataset.theme || 'dark');
+})();
 
 // ---------- motion / nav / docs ----------
 function initReveal() {
@@ -726,13 +787,7 @@ const PacioliMobile = (function () {
 
   (function buildTabBar() {
     const here = location.pathname.split('/').pop() || 'index.html';
-    const ico = {
-      home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
-      demo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1.2 13H7.2L6 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>',
-      agent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4.5M9.5 4.5h5"/><circle cx="9.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></svg>',
-      ledger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg>',
-      verify: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 9.7"/></svg>',
-    };
+    const ico = { home: NAV_ICONS.home, demo: NAV_ICONS.demo, agent: NAV_ICONS.agent, ledger: NAV_ICONS.ledger, verify: NAV_ICONS.verify };
     const tabs = [
       ['index.html', 'Home', ico.home],
       ['demo.html', 'Demo', ico.demo],
@@ -777,7 +832,7 @@ const PacioliMobile = (function () {
     stampEl.classList.add('open');
     buzz(ok ? 12 : [30, 60, 30]);
     clearTimeout(stampEl._h);
-    stampEl._h = setTimeout(hideStamp, 2800);
+    stampEl._h = setTimeout(hideStamp, 4600);
   }
   function hideStamp() {
     if (!stampEl) return;

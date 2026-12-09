@@ -1,80 +1,235 @@
 # Pacioli
 
-**Double-entry receipts for software agents.**
+**Double-entry receipts for the agentic web.**
 
 When an AI agent transacts with a website, both sides independently sign a receipt
 describing what happened — what was requested, what was delivered, what left the wallet.
 Matching signatures reconcile the transaction. Mismatched ones become a public,
 cryptographically verifiable dispute, and the merchant's trust score falls.
 
-**Live demo:** <https://pacioli-rosy.vercel.app> · **API:** `GET /api/state` (CORS: `*`) · **Agent discovery:** `/.well-known/pacioli.json`
+**Live demo:** <https://pacioli-rosy.vercel.app> · **Protocol:** v0.3 · **API:** `GET /api/state` (CORS: `*`) · **Agent discovery:** `/.well-known/pacioli.json` · **License:** MIT
 
 Named after Luca Pacioli, the friar who codified double-entry bookkeeping in 1494.
 Double entry made commerce auditable by forcing every transaction to be recorded from
 two perspectives. Pacioli applies the same discipline to agent commerce: every action
 produces two signatures, and trust is computed from the pairs that agree.
 
-## Why
+## The problem
 
 An agent buying from a site it does not control has a trust problem that ratings do not
 solve. Star ratings are centralized, unauditable, and easy to farm; an agent cannot
-inspect them as evidence. What an agent — or any third party — can inspect is a signed
-record: two independent parties attesting to the same transaction, each unable to forge
-the other's signature.
+inspect them as evidence. There is no chargeback mechanism for an autonomous purchase,
+and "contact support" is not something an agent can do mid-mission. What an agent — or
+any third party — *can* inspect is a signed record: two independent parties attesting to
+the same transaction, each unable to forge the other's signature.
 
-Pacioli demonstrates that this needs nothing more exotic than ordinary web technology:
+Pacioli demonstrates that this requires nothing more exotic than ordinary web technology:
 HTTPS, JSON, ECDSA signatures, and a public API. No blockchain, no custom wallet, no plugin.
 
-## How it works
+## Protocol specification (v0.3)
 
-1. **Canonical JSON.** Claims are serialized with recursively sorted keys, integers only,
-   undefined dropped. Any party can re-serialize a claim in any key order and still verify
-   the signature — this is what makes "both sides signed the same thing" meaningful.
-2. **Two signatures.** The buyer agent signs a claim containing what it requested *and*
-   what it observed (buyer-verifiable outcomes: delivered quantity, wallet movement). The
-   merchant signs what it claims it served. Both are ECDSA P-256 signatures over the
-   canonical form, stored raw (64-byte r||s) so any browser can verify them with WebCrypto.
-3. **Real networked parties.** The buyer agent calls each merchant over real HTTP
-   (`POST /api/merchant/{site}/order|refund|cancel`), verifies the merchant's signature
-   against its published key, and only then signs what it observed. The ledger re-verifies
-   BOTH signatures again at journal time — it trusts no caller, not even the agent.
-4. **Bank settlement.** Credits move only against merchant-signed instructions
-   (`POST /api/bank/credit { instruction, merchant_sig }`). The bank checks the order,
-   blocks double compensation, moves the wallet, and answers with a bank-signed settlement
-   receipt. A merchant that signs “refund sent” without ever instructing the bank is caught
-   by the agent's own observation: nothing landed, the merchant's claim says otherwise — dispute.
-5. **Reconciliation.** The ledger compares the outcome fields both sides assert. Agreement
-   marks the receipt `reconciled`; disagreement marks it `disputed` and attaches the exact
-   field-level differences to the receipt, permanently.
-6. **Public keys.** Every signing identity — agent, both merchants, the settlement bank —
-   publishes its ECDSA public key on the site and via `GET /api/state`. Any receipt or
-   settlement can be re-verified offline, forever.
-7. **Reversibility classes.** Every order is either `compensable` (a 10-minute undo window;
-   rollback is recorded as a second double-signed compensation receipt bound to the original)
-   or `irreversible` (settles instantly; the agent refuses to sign until a human explicitly
-   confirms, via `confirm: true`).
+### Identities
+
+Four independent ECDSA P-256 signers participate in every deployment. Private keys are
+derived from the deployment secret via HKDF (SHA-256, per-identity salts) — they are
+stable across cold starts and instances, and never stored in the repository or the ledger
+state. Public keys are published in every snapshot and in the discovery manifest.
+
+| Identity | URI | Role |
+| --- | --- | --- |
+| Buyer agent | `agent://atlas-buyer` | signs what it requested **and** what it observed |
+| Meridian Supply | `site://meridian-supply` | hosted merchant (baseline, honest) |
+| Cobalt Digital | `site://cobalt-digital` | hosted merchant (dishonest on operator switch) |
+| Settlement bank | `bank://pacioli-settlement` | settlement authority; signs every credit |
+
+### Canonical JSON
+
+Claims are serialized with recursively sorted keys, integers only, `undefined` dropped.
+Any party can re-serialize a claim in any key order and still verify the signature —
+this is what makes "both sides signed the same thing" meaningful. Floats are forbidden:
+a claim that rounds or re-encodes differently cannot silently pass verification.
+
+### Signatures
+
+Both claims are signed with ECDSA P-256 (hash: SHA-256). Signatures are stored **raw**
+(64-byte `r||s`, hex-encoded) so any browser can verify them directly with
+`crypto.subtle.verify` — no DER decoding in the browser; the Node recipe below shows the
+short raw→DER conversion for server-side verification.
+
+### Receipt lifecycle
+
+```
+buyer agent                merchant endpoint              settlement bank
+     |                            |                              |
+     |--- POST /merchant/s/order->|                              |
+     |<-- signed site_claim ------|                              |
+     |  (agent verifies the       |                              |
+     |   merchant's signature     |                              |
+     |   against the published    |                              |
+     |   key BEFORE signing)      |                              |
+     |--- signed agent_claim ---->|                              |
+     |      (submit the pair)     |                              |
+     |                            |                              |
+     |      LEDGER (journal time): re-verifies BOTH signatures;     |
+     |      reconciles the two claims; appends one commit to the    |
+     |      journal branch per mutation                             |
+     |                            |                              |
+     |                            |--- bank/credit {instruction, |
+     |                            |    merchant_sig} ----------->|
+     |                            |<-- bank-signed settlement ---|
+```
+
+1. **Merchant answers over real HTTP** with its own signed claim — the agent does not
+   trust the transport, it trusts the signature.
+2. **The agent verifies, then signs.** Only after the merchant's signature checks out
+   does the agent sign its own claim containing what it requested and what it observed
+   (buyer-verifiable outcomes: delivered quantity, wallet movement).
+3. **The ledger trusts no caller.** At journal time it re-verifies *both* signatures
+   against the published keys, compares the two claims, and appends the receipt to the
+   journal. A receipt with one valid and one broken signature never enters the ledger.
+4. **Money moves only against merchant-signed instructions.** The bank verifies the
+   merchant's signature over the instruction, checks the referenced order exists and was
+   not already compensated, moves the wallet, and answers with a bank-signed settlement
+   receipt. A merchant that signs "refund sent" without ever instructing the bank is
+   caught by the agent's own observation: nothing landed, the merchant's claim says
+   otherwise — and the disagreement is public.
+
+### Reconciliation rules
+
+The ledger compares exactly three things, and nothing else:
+
+- `action` — both claims must assert the same action kind;
+- `params` — the order terms must be byte-identical in canonical form;
+- **outcome fields both sides assert** — the intersection of the agent's `observed` and
+  the merchant's `responded` keys. A field only one side reports is not compared.
+
+Any difference marks the receipt `disputed` and attaches the exact field-level
+differences to the receipt, permanently. A dispute is not a failed signature: both
+signatures remain valid — they simply describe different worlds. That distinction is the
+point: Pacioli separates *cryptographic integrity* (no one forged anything) from
+*consistency* (the two stories agree).
+
+### Receipt schema
+
+```json
+{
+  "action_id": "act_0001-ec91",
+  "site": "honest", "site_id": "site://meridian-supply", "agent_id": "agent://atlas-buyer",
+  "timestamp": "2026-12-09T00:44:41.898Z",
+  "action": "order",
+  "params": { "item": "monitor-stand", "qty": 1, "price": 24 },
+  "reversibility": "compensable | irreversible",
+  "agent_claim": { "...": "what the agent requested and observed" },
+  "agent_sig": "2eaf51d6…",
+  "site_claim": { "...": "what the merchant says it served" },
+  "site_sig": "57ea604b…",
+  "status": "reconciled | disputed | rolled_back",
+  "dispute": [ { "field": "delivered_qty", "agent": 1, "site": 0 } ],
+  "compensation": { "...": "second double-signed pair bound to action_id" },
+  "settlement": { "instruction": { "...": "merchant-signed" }, "wallet": 76, "credited": 24, "bank_sig": "…" }
+}
+```
+
+`dispute`, `compensation` and `settlement` are optional and explain each other: a
+`rolled_back` receipt carries a full compensation pair plus its bank settlement; a
+disputed refund carries no settlement at all — which is precisely the evidence.
+
+### Reversibility classes
+
+Every order is one of two classes, decided **before** it is placed:
+
+- `compensable` — a 10-minute undo window. Rollback is recorded as a second double-signed
+  compensation receipt bound to the original, settled by the bank like any other credit.
+  The ledger never deletes: undo is append-only.
+- `irreversible` — settles instantly and can never be undone. The agent refuses to sign
+  until a human explicitly confirms (`confirm: true`); unconfirmed requests get a refusal
+  with a preview, not an error. The refusal gate is part of the protocol, not a UI nicety.
+
+### Trust scores
+
+Scores are arithmetic over signature pairs, not reviews:
+
+```
+score   = round(100 × reconciled / (reconciled + disputed))    // 100 when no receipts
+flagged = disputed > 0
+```
+
+Rolled-back receipts are excluded from the score (an honest rollback is normal
+commerce). One disputed receipt is enough to flag a merchant publicly, site-wide. Every
+consumer of the ledger — the agent UI, a third-party agent reading the manifest, a human
+auditor — computes the same number from the same public receipts.
+
+### Discovery
+
+`GET /.well-known/pacioli.json` is the machine-readable capability document: protocol
+version, signature scheme, endpoints, catalog, live trust scores, every public key, and
+a complete verification recipe. An agent that has never seen Pacioli can discover the
+protocol, price the catalog, weigh the trust evidence, and verify every artifact it
+later receives — before spending anything.
+
+## Architecture
+
+One zero-dependency serverless function (`api/index.js`) serves the API, the merchants,
+the bank, and the manifest; `web/` is seven static pages on one shared design system.
+
+```
+web/ (static)                 api/index.js (one function)            GitHub (journal branch)
+┌──────────────────┐   fetch  ┌──────────────────────────┐   PUT/GET  ┌──────────────────┐
+│ home / demo /    │--------->│  agent · merchants · bank │----------->│ state.json       │
+│ agent / ledger / │<---------│  ledger · manifest        │<-----------│ + full app tree  │
+│ verify / api     │  JSON    │  (re-verifies everything) │  SHA-cas   │ = append-only    │
+└──────────────────┘          └──────────────────────────┘            │   audit journal  │
+        │ WebCrypto re-verification of every signature, in-tab        └──────────────────┘
+        └── no trust in the server required to check the evidence
+```
+
+**The ledger is git.** State lives in `state.json` on the `journal` branch; every
+mutation is one commit. Writes use the GitHub Contents API with SHA-based optimistic
+concurrency — a losing writer re-applies its mutation on the fresh state, so concurrent
+agents cannot clobber each other. Reads are conditional GETs behind a short per-instance
+micro-cache. Because the journal branch carries the full application tree, even a stray
+deployment of it builds green — and `vercel.json` disables deployments from it entirely.
+
+**The site re-verifies everything in the browser.** Opening a receipt runs a live
+WebCrypto check of both claims, any compensation pair, and any bank settlement, against
+the published keys, in your tab. Nothing on the site asks you to trust the server.
+
+## Threat model
+
+| Attack | Outcome |
+| --- | --- |
+| Merchant lies about delivery ("shipped 3", shipped 0) | Agent signs what it observed; field-level dispute is public, trust score falls |
+| Merchant fakes a refund (signs "refund issued", never instructs the bank) | No bank-signed settlement exists; agent observed $0 arrive; second public dispute |
+| Forged settlement receipt | Third parties re-verify against the bank's published key — fails offline |
+| Forged receipt submitted directly to the ledger | Rejected at journal time: both signatures are re-verified before anything is appended |
+| Double compensation (rollback + refund of the same order) | Bank refuses: an order may be compensated once, and it checks |
+| Replay / tampering of a past receipt | Canonical JSON + signatures: any byte changed breaks verification |
+| Rogue "operator" wipes the public ledger | `/api/reset` is operator-gated (timing-safe key compare); the journal branch still holds every prior receipt |
+| Agent and merchant collude | **Not defensible at the protocol layer** — matching signatures prove consistency, not truth. Mitigated, not solved, by buyer-verifiable outcomes the merchant cannot forge alone |
 
 ## Try the live demo
 
 1. **Place order** against Meridian Supply — the receipt reconciles, both signatures valid.
 2. **Turn Cobalt Digital dishonest** (the operator switch), then order from Cobalt — it
-   ships short. The receipt turns up `disputed`, a public banner appears, and Cobalt's
-   trust score falls. Request a refund: Cobalt signs “refund issued” but never instructs
-   the bank, so nothing lands in the wallet — another public dispute.
+   ships short. The receipt turns `disputed`, a public banner appears, and Cobalt's trust
+   score falls. Request a refund: Cobalt signs "refund issued" but never instructs the
+   bank, so nothing lands in the wallet — another public dispute.
 3. **Place instant order** — the agent pauses and asks for explicit confirmation, because
    the resulting receipt can never be undone.
 4. **Roll back** any reversible order inside the undo window — the compensation receipt is
-   itself double-signed.
-5. **Send the agent on a run** (the *Agent run* page) — no buttons: the buyer agent reads the
-   trust evidence first, plans a budget, executes orders over the API, verifies every
+   itself double-signed and bank-settled.
+5. **Send the agent on a run** (the *Agent run* page) — no buttons: the buyer agent reads
+   the trust evidence first, plans a budget, executes orders over the API, verifies every
    signature locally in the browser, blacklists a merchant the moment its story contradicts
    the observed facts, and files a mission report.
 
-Every receipt on the site opens as evidence: click a row to inspect both claims, both raw
-signatures, any compensation pair, the bank-settled amount, the exact disagreement, and a
-live WebCrypto re-check in your tab. Receipt links are shareable (`?receipt=act_0001`).
-The ledger page adds status/merchant filters and search; the API page includes a real request
-playground. `⌘K` (or `Ctrl+K`) opens a command palette anywhere.
+The guided demo (`/demo.html`) walks all five beats with a live receipt feed. Every
+receipt opens as evidence: click a row to inspect both claims, both raw signatures, any
+compensation pair, the bank-settled amount, the exact disagreement, and a live WebCrypto
+re-check in your tab. Receipt links are shareable (`?receipt=act_0001`). The ledger adds
+status/merchant filters and search; the API page includes a real request playground.
+`⌘K` / `Ctrl+K` opens a command palette anywhere. The interface ships in dark and light
+themes (toggle in the header, follows your system preference, persisted).
 
 ## API
 
@@ -85,15 +240,16 @@ playground. `⌘K` (or `Ctrl+K`) opens a command palette anywhere.
 | `POST /api/buy` | `{ site, item, qty, irreversible?, confirm? }` | A receipt — or a refusal awaiting explicit confirmation |
 | `POST /api/refund` | `{ action_id }` | A refund receipt, signed by both parties, with a bank-signed settlement when the money actually moves |
 | `POST /api/cancel` | `{ action_id }` | Rollback within the undo window, as a double-signed, bank-settled compensation receipt |
-| `POST /api/flip` | — | Operator switch: turns Cobalt Digital dishonest, live |
-| `POST /api/reset` | `{ key? }` body or `x-operator-key` header | Fresh ledger; signing keys unchanged. Operator-gated: requires the operator key (`PACIOLI_OPERATOR_KEY`, or the deployment secret) when one is configured; open when no credential is set |
+| `POST /api/flip` | — | Operator switch: turns Cobalt Digital dishonest, live. Intentionally open — the live flip is the demo |
+| `POST /api/reset` | `{ key? }` body or `x-operator-key` header | Fresh ledger; signing keys unchanged. Operator-gated when a credential is configured (`PACIOLI_OPERATOR_KEY`, or the deployment secret); open when none is set |
 | `POST /api/merchant/{honest\|villain}/{order\|refund\|cancel}` | merchant protocol bodies | Hosted merchant endpoints; each answer carries the merchant's own signed claim |
 | `POST /api/bank/credit` | `{ instruction, merchant_sig }` | Settlement authority — credits move only on merchant-signed instructions, answered with a bank-signed settlement receipt |
 | `GET /.well-known/pacioli.json` | — | Machine-readable capability document: protocol, endpoints, catalog, live trust scores, keys, verification recipe |
 
 `site` is `honest` (Meridian Supply) or `villain` (Cobalt Digital); the short keys are the
 stable API identifiers, the display names live in the interface. The catalog is
-`usb-c-cable` ($9), `monitor-stand` ($24), `webcam` ($12).
+`usb-c-cable` ($9), `monitor-stand` ($24), `webcam` ($12); quantities 1–9; the wallet
+starts at 100. Errors are honest and specific — a rejected receipt says which check failed.
 
 ## Verify a receipt offline
 
@@ -154,29 +310,20 @@ receipt is disputed. The two signatures are valid — they simply describe diffe
 A settlement verifies with the bank's published key; when there is no settlement receipt,
 `settlementOk` is `null` — the merchant claimed a credit the bank never moved.
 
-## Durable ledger
+## Configuration & deployment
 
-The ledger is **not** in-memory: state lives in `state.json` on the `journal` branch of this
-repository, and every mutation is one commit to that branch — the git history is the
-append-only audit journal. Writes use the GitHub contents API with SHA-based optimistic
-concurrency (a losing writer re-applies its mutation on the fresh state), and reads are
-conditional GETs with a short per-instance micro-cache. The journal branch carries the full
-application tree (not just the state file), so even a stray deployment of it builds green —
-and `vercel.json` disables deployments from it entirely (`git.deploymentEnabled`).
+| Variable | Effect |
+| --- | --- |
+| `GITHUB_TOKEN` | Activates the durable journal (Contents: read & write on this repo only). Keys derive from it via HKDF; without it the app runs on ephemeral per-instance state and says so honestly in every snapshot |
+| `PACIOLI_OPERATOR_KEY` | Optional dedicated operator credential for `/api/reset`; falls back to the deployment secret when unset |
+| `PACIOLI_REPO` / `PACIOLI_BRANCH` | Journal location (defaults `onchaindc/pacioli`, branch `journal`) |
+| `PACIOLI_ORIGIN` | Origin for the internal agent → merchant → bank HTTP hops behind tunnels/proxies |
 
-Signing keys are derived deterministically from the deployment secret with HKDF
-(SHA-256, per-identity salts) — no private key is ever stored in the repository or the
-ledger state. Because the keys are a pure function of the secret, they are identical on
-every cold start and every instance; rotating the secret rotates the demo keys.
-
-**Activation (one environment variable).** Without it the app runs on ephemeral per-instance
-state and reports `durable: false` in every snapshot and in the site footer. To persist:
-
-1. Create a fine-grained personal access token with **Contents: read & write** on
-   `onchaindc/pacioli` only (nothing else).
-2. Add it to the Vercel project as `GITHUB_TOKEN` (all environments).
-3. Redeploy. The footer switches to *persistent ledger · rev …*, and receipts survive
-   cold starts, redeploys and instances.
+Deployment is pinned by config, not by dashboard luck: `vercel.json` sets
+`framework: null`, `outputDirectory: web`, a zero-install command and a real build gate
+(`node scripts/build-check.js`) — syntax, asset presence, the pinned route table, and a
+copy guard that fails the deploy if simulation language ever enters shipped code. Every
+push to `main` redeploys; pushes to `journal` and `ledger` never deploy.
 
 ## Run it locally
 
@@ -184,69 +331,49 @@ state and reports `durable: false` in every snapshot and in the site footer. To 
 node server.js          # http://localhost:3000 — no dependencies to install
 ```
 
-If you reach the dev server through a tunnel or proxy, set `PACIOLI_ORIGIN` to an origin the
-server itself can reach (for example `PACIOLI_ORIGIN=http://127.0.0.1:3000`), so the
-agent → merchant → bank HTTP hops resolve inside the deployment.
+If you reach the dev server through a tunnel or proxy, set `PACIOLI_ORIGIN` to an origin
+the server itself can reach, so the agent → merchant → bank HTTP hops resolve internally.
 
 ## End-to-end tests
 
 ```bash
 node smoke.js                        # against localhost:3000
-node smoke.js https://pacioli-rosy.vercel.app   # against the live deployment
+PACIOLI_OPERATOR_KEY=<key> node smoke.js https://pacioli-rosy.vercel.app
 ```
 
-The suite opens with an operator reset. On the live deployment `/api/reset` is
-operator-gated, so export the key first (it never leaves your machine except
-inside that one request header):
-
-```bash
-PACIOLI_OPERATOR_KEY=<operator key> node smoke.js https://pacioli-rosy.vercel.app
-```
-
-20 checks cover the full protocol lifecycle: the real agent → merchant → bank flow over
-HTTP, reconciliation, refusal of unconfirmed irreversible orders, the disputed order, the
-lying refund (with no settlement receipt), the bank-certified rollback, the
-no-double-compensation rule, bank rejection of forged settlement instructions, wallet
-arithmetic, trust scores, public flags, offline re-verification of every claim, compensation
-pair and bank settlement, and a copy guard that keeps the language honest.
+The suite opens with an operator reset; on a gated deployment, export the key first (it
+travels only inside that one request header). 20 checks cover the full protocol
+lifecycle: the real agent → merchant → bank flow over HTTP, reconciliation, refusal of
+unconfirmed irreversible orders, the disputed order, the lying refund (with no settlement
+receipt), the bank-certified rollback, the no-double-compensation rule, bank rejection of
+forged settlement instructions, wallet arithmetic, trust scores, public flags, offline
+re-verification of every claim, compensation pair and bank settlement, and the copy guard.
 
 ## Repository layout
 
 ```
 api/index.js    the entire protocol — one zero-dependency serverless function
 server.js       local dev server (same handler, same routes, same manifest route)
-web/            the site: home, how-it-works, guided demo, agent run, live ledger,
-                in-browser verifier (WebCrypto), API docs + playground — seven static
-                pages, one shared design system, receipt-evidence drawer
-web/fonts/      self-hosted Inter Tight, JetBrains Mono and Instrument Serif (woff2)
+web/            seven static pages, one design system (dark + light), receipt-evidence
+                drawer, command palette, in-browser WebCrypto verifier
+web/fonts/      self-hosted Inter Tight, JetBrains Mono, Instrument Serif (woff2)
 smoke.js        end-to-end test suite (20 checks)
 scripts/build-check.js  the deploy gate Vercel runs as the build step
 vercel.json     pinned deploy config + route table (API + agent discovery manifest)
 ```
 
-## Deployment
-
-Pinned by config, not by dashboard luck: `vercel.json` sets `framework: null`,
-`outputDirectory: web`, `installCommand` and a real build gate
-(`node scripts/build-check.js`), so a deployment cannot depend on framework autodetection
-or a wrong preset. The `api/` directory is picked up as a serverless function
-automatically. Every push to `main` redeploys; pushes to the `journal` and `ledger`
-branches never trigger deployments — and if one ever did, it would still build green
-because the journal branch carries the full application tree.
-
 ## Honest limitations
 
-- **Consistency, not truth.** Matching signatures prove the two sides tell the same story,
-  not that the story is true. If agent and merchant collude, receipts reconcile — that is
-  why the agent also signs buyer-verifiable outcomes (what arrived, what left the wallet),
-  which the merchant cannot forge.
-- **Ephemeral until activated.** Without `GITHUB_TOKEN` each serverless instance holds its
-  own in-memory copy of the ledger (the snapshot and the site footer say so honestly). With
-  it, state is shared and permanent — see *Durable ledger* above.
+- **Consistency, not truth.** Matching signatures prove the two sides tell the same
+  story, not that the story is true. If agent and merchant collude, receipts reconcile —
+  that is why the agent also signs buyer-verifiable outcomes (what arrived, what left the
+  wallet), which the merchant cannot forge alone.
+- **Trust is per-instance.** Scores are computed from this deployment's receipts. Receipt
+  chains that travel with an agent across sites are on the roadmap, not shipped.
 - **The two merchants are hosted demo sites on this deployment.** The protocol layer —
-  signatures, verification, real HTTP conversations, bank settlement, the durable journal —
-  is fully real; Cobalt Digital misbehaves on an explicit operator switch so the demo can
-  catch a live lie on demand.
+  signatures, verification, real HTTP conversations, bank settlement, the durable
+  journal — is fully real; Cobalt Digital misbehaves on an explicit operator switch so
+  the demo can catch a live lie on demand.
 
 ## Roadmap
 

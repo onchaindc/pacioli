@@ -55,17 +55,29 @@ const STEPS = [
   },
   {
     title: 'Catch the lying refund',
-    do: 'Request a refund for the honest-phase Cobalt order from step 2.',
+    do: 'Request a refund for an un-refunded Cobalt order — if none is left, the tour places one for you.',
     watch: [
       'Cobalt signs “refund issued” — but never instructs the bank, so no settlement receipt exists.',
       'The agent observes $0 arrive. A second public dispute, this time on the wallet credit.',
       'Cobalt’s score collapses and stays publicly flagged. Then prove it yourself on Verify.',
     ],
     run: async () => {
-      const target = state.receipts.find(r => r.action === 'order' && r.site === 'villain' && r.status === 'reconciled' && !hasCompensationFor(state, r.action_id));
+      let target = state.receipts.find(r => r.action === 'order' && r.site === 'villain' && r.status === 'reconciled' && !hasCompensationFor(state, r.action_id));
       if (!target) {
-        toast('This step needs an un-refunded Cobalt order — reset the demo and follow the steps in order.', 'err');
-        return;
+        // self-healing: any visitor can complete this step from any ledger state —
+        // settle Cobalt back to honest, place a fresh order, refund that one
+        if (state.flipped) {
+          const f = await api('flip', {});
+          toast('Cobalt is honest again — placing a fresh order to refund', 'ok');
+          await refresh();
+          if (f.error) { toast(f.error, 'err'); return; }
+        }
+        const fresh = await buy({ site: 'villain', item: 'usb-c-cable', qty: 1 });
+        if (!(fresh && fresh.receipt && fresh.receipt.status === 'reconciled')) {
+          toast('Could not place a fresh Cobalt order — ' + ((fresh && fresh.error) || 'try again'), 'err');
+          return;
+        }
+        target = fresh.receipt;
       }
       return receiptAction('refund', target.action_id);
     },
@@ -173,8 +185,11 @@ $('#flip').onclick = async () => {
 
 $('#reset').onclick = async () => {
   if (!confirm('Reset the public ledger for everyone? Receipts and the operator switch are cleared; signing keys stay.')) return;
-  const out = await api('reset', { key: ($('#opkey') && $('#opkey').value) || undefined });
-  if (out && out.ok === false) { toast(out.error || 'Operator key required', 'err'); return; }
+  const out = await api('reset', {});
+  if (out && out.ok === false) {
+    toast('Reset is operator-only on this deployment — the public ledger belongs to everyone. You don’t need it: every step below adapts to the current ledger state.', '');
+    return;
+  }
   toast('Ledger reset — the tour starts fresh', 'ok');
   await refresh();
 };

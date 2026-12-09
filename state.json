@@ -1,9 +1,63 @@
 {
   "version": 3,
   "started_at": "2026-12-09T00:51:13.865Z",
-  "receipts": [],
+  "receipts": [
+    {
+      "action_id": "act_0001-e380",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-09T00:51:15.946Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 2,
+        "price": 18
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0001-e380",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:51:15.946Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 2,
+          "price": 18,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 2,
+          "wallet_debited": 18
+        }
+      },
+      "agent_sig": "53d82101e598d3a077258be76a7f21c4f7f3fb4c377247107209eb9a37b4ec485e6049e55ceff3b5578a99cef02a00ad7870bd1a86f0ce30a2f7407b7f5f9aee",
+      "site_claim": {
+        "action_id": "act_0001-e380",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:51:15.939Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 2,
+          "price": 18,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 2,
+          "settled": false
+        }
+      },
+      "site_sig": "fda622c324f8eceff0fbf8ee8af5b4e7635be94d6e51d4fcc87434162f62e0bb605061436aebbe27621a5c7d43d75a86e4aedfbaa2cc77987f836e188d50394c",
+      "status": "reconciled"
+    }
+  ],
   "flipped": false,
-  "seq": 0,
-  "wallet": 100,
+  "seq": 1,
+  "wallet": 82,
   "credits": {}
 }

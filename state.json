@@ -107,10 +107,63 @@
       },
       "site_sig": "a03fedf6689b98439e4bccb4e783b4a17fa0944d2f6f6951d9b6792a647af536ff50d183390f37e33fc6f6b4d0933c0b0df740aae1f2b374111cdaaa8fae90e9",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0003-9520",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-09T00:12:42.831Z",
+      "action": "order",
+      "params": {
+        "item": "webcam",
+        "qty": 1,
+        "price": 12
+      },
+      "reversibility": "irreversible",
+      "agent_claim": {
+        "action_id": "act_0003-9520",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:12:42.831Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "irreversible"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 12
+        }
+      },
+      "agent_sig": "aa5547c28e397eba82f7299164fd3578d19436bf047dba07c3cc120fd690a53d758cb785ea2f3fded3a40d5959562615649684dc65c7be819bc9c8574409cff6",
+      "site_claim": {
+        "action_id": "act_0003-9520",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:12:42.823Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "irreversible"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": true
+        }
+      },
+      "site_sig": "218046605fc27b8744774d2ab789863a9944cf8047db0bc33e0178f6bcf20b0f1ca0b9f1ec7cca9db0b645de62ec284549047f19c923f2cab5f014e3f57c5dcc",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 2,
-  "wallet": 58,
+  "seq": 3,
+  "wallet": 46,
   "credits": {}
 }

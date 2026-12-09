@@ -432,11 +432,64 @@
         "bank_sig": "04011b2a03fa426ac3cd24ea85eafd6e9163cab6d46e29c35d9edf33959082f0519be46c25e87623bc8a6f4b41b6ee167bcc5d5e71eff10326a9d24490e9bef8"
       },
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0008-3904",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-09T00:51:34.602Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 1,
+        "price": 9
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0008-3904",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:51:34.602Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 9
+        }
+      },
+      "agent_sig": "fb681bf43cb1e27260e241a03ae704744bbbb8788feaed5045f92d07b0c334bf5e82349d347c091f05a83a797fa9ee4075fe2700d6c9112c32f9c9ca083006db",
+      "site_claim": {
+        "action_id": "act_0008-3904",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:51:34.597Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "9b99a47cdc012d174090244dabe87efd6263697390146e5b27b2c3a31cb38733a10c9c4fe4b826d6ba6b6b77ca0a0c81cd6508763ce15be281b8a811c38a4833",
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 7,
-  "wallet": 55,
+  "seq": 8,
+  "wallet": 46,
   "credits": {
     "act_0001-e380:cancel": 18,
     "act_0006-cb5a:refund": 9

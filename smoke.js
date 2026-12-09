@@ -7,9 +7,10 @@
 // keeps the product language honest.
 const crypto = require('crypto');
 const base = (process.argv[2] || 'http://localhost:3000').replace(/\/+$/, '');
-const api = async (route, body) => {
+const OPKEY = process.env.PACIOLI_OPERATOR_KEY || '';
+const api = async (route, body, hdrs) => {
   const res = await fetch(base + '/api/' + route,
-    body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : undefined);
+    body ? { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, hdrs || {}), body: JSON.stringify(body) } : undefined);
   return res.json();
 };
 const apiPath = async (p) => {
@@ -54,7 +55,7 @@ const verifyWith = (pubHex, claim, sigHex) => {
 };
 
 (async () => {
-  await api('reset', {});
+  await api('reset', {}, OPKEY ? { 'x-operator-key': OPKEY } : {});
 
   let r = await api('buy', { site: 'honest', item: 'usb-c-cable', qty: 2 });
   const honestOrder = r.receipt && r.receipt.action_id;

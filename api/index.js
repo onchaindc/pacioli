@@ -29,6 +29,23 @@ const GH_BRANCH = process.env.PACIOLI_BRANCH || 'journal';
 const GH_TOKEN = process.env.GITHUB_TOKEN || '';
 const DURABLE = Boolean(GH_TOKEN);
 
+// ---------- operator gate ----------
+// /api/reset clears the public ledger for EVERYONE, so it requires an operator
+// credential whenever one is configured: PACIOLI_OPERATOR_KEY, or the deployment
+// secret (GITHUB_TOKEN) as a fallback the operator already knows. Fail-open when
+// no credential is configured (local dev, or operators who keep the demo open).
+// /api/flip stays open by design — the live villain flip IS the demo.
+const operatorOk = (req, body) => {
+  const expected = process.env.PACIOLI_OPERATOR_KEY || GH_TOKEN;
+  if (!expected) return true;
+  const provided = (req && req.headers && req.headers['x-operator-key']) ||
+    (body && typeof body === 'object' && typeof body.key === 'string' && body.key) || '';
+  if (!provided) return false;
+  const a = Buffer.from(String(provided));
+  const b = Buffer.from(String(expected));
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
 // ---------- identities ----------
 // Four independent signers. Without a deployment secret, keys are ephemeral
 // (fine for local dev; the UI labels the state honestly). With GITHUB_TOKEN
@@ -744,7 +761,7 @@ async function manifest() {
       refund: 'POST /api/refund { action_id }',
       cancel: 'POST /api/cancel { action_id }',
       flip: 'POST /api/flip — operator switch: turns Cobalt Digital dishonest, live',
-      reset: 'POST /api/reset (operator)',
+      reset: 'POST /api/reset — operator-gated: needs the operator key via the x-operator-key header or {"key"} body when PACIOLI_OPERATOR_KEY is configured',
       merchants: 'POST /api/merchant/{honest|villain}/{order|refund|cancel} — hosted merchant endpoints, each answering with its own signed claim',
       bank: 'POST /api/bank/credit { instruction, merchant_sig } — settlement authority',
     },
@@ -856,6 +873,12 @@ module.exports = async (req, res) => {
   if (!def) return json(res, 404, { error: 'unknown route', available: Object.keys(routes) });
   if (req.method !== def.method) return json(res, 405, { error: req.method + ' not allowed, use ' + def.method });
   const body = def.method === 'POST' ? await readBody(req) : {};
+  if (route === 'reset' && !operatorOk(req, body)) {
+    return json(res, 403, {
+      ok: false,
+      error: 'operator key required for reset — send PACIOLI_OPERATOR_KEY (or the deployment secret) via the x-operator-key header or {"key": "..."} in the body',
+    });
+  }
   try { return json(res, 200, await def.fn(body, req, ctx)); }
   catch (e) { return json(res, 503, { error: String((e && e.message) || e) }); }
 };

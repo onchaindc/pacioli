@@ -86,7 +86,7 @@ playground. `⌘K` (or `Ctrl+K`) opens a command palette anywhere.
 | `POST /api/refund` | `{ action_id }` | A refund receipt, signed by both parties, with a bank-signed settlement when the money actually moves |
 | `POST /api/cancel` | `{ action_id }` | Rollback within the undo window, as a double-signed, bank-settled compensation receipt |
 | `POST /api/flip` | — | Operator switch: turns Cobalt Digital dishonest, live |
-| `POST /api/reset` | — | Fresh ledger; signing keys unchanged |
+| `POST /api/reset` | `{ key? }` body or `x-operator-key` header | Fresh ledger; signing keys unchanged. Operator-gated: requires the operator key (`PACIOLI_OPERATOR_KEY`, or the deployment secret) when one is configured; open when no credential is set |
 | `POST /api/merchant/{honest\|villain}/{order\|refund\|cancel}` | merchant protocol bodies | Hosted merchant endpoints; each answer carries the merchant's own signed claim |
 | `POST /api/bank/credit` | `{ instruction, merchant_sig }` | Settlement authority — credits move only on merchant-signed instructions, answered with a bank-signed settlement receipt |
 | `GET /.well-known/pacioli.json` | — | Machine-readable capability document: protocol, endpoints, catalog, live trust scores, keys, verification recipe |
@@ -193,6 +193,14 @@ agent → merchant → bank HTTP hops resolve inside the deployment.
 ```bash
 node smoke.js                        # against localhost:3000
 node smoke.js https://pacioli-rosy.vercel.app   # against the live deployment
+```
+
+The suite opens with an operator reset. On the live deployment `/api/reset` is
+operator-gated, so export the key first (it never leaves your machine except
+inside that one request header):
+
+```bash
+PACIOLI_OPERATOR_KEY=<operator key> node smoke.js https://pacioli-rosy.vercel.app
 ```
 
 20 checks cover the full protocol lifecycle: the real agent → merchant → bank flow over

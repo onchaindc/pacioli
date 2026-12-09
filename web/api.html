@@ -110,7 +110,7 @@
           </button>
           <button class="endpoint-row" data-ep="reset" type="button">
             <span class="method post">POST</span><span class="endpoint-path">/api/reset</span>
-            <span class="endpoint-desc">fresh ledger; signing keys unchanged</span>
+            <span class="endpoint-desc">fresh ledger — operator-gated when a key is configured; signing keys unchanged</span>
           </button>
         </div>
         <p class="note">
@@ -175,7 +175,7 @@
             </div>
           </div>
         </div>
-        <p class="note" id="pg-warning" hidden>Note: <span class="mono">/api/reset</span> clears the public ledger for everyone. The playground asks for confirmation.</p>
+        <p class="note" id="pg-warning" hidden>Note: <span class="mono">/api/reset</span> clears the public ledger for everyone. The playground asks for confirmation, and the endpoint is operator-gated: when <span class="mono">PACIOLI_OPERATOR_KEY</span> is configured on the deployment, send the key via the <span class="mono">x-operator-key</span> header or a <span class="mono">{"key": "..."}</span> body field.</p>
       </section>
 
       <section class="chapter" id="receipt">

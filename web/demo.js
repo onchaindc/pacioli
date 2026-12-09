@@ -173,7 +173,8 @@ $('#flip').onclick = async () => {
 
 $('#reset').onclick = async () => {
   if (!confirm('Reset the public ledger for everyone? Receipts and the operator switch are cleared; signing keys stay.')) return;
-  await api('reset', {});
+  const out = await api('reset', { key: ($('#opkey') && $('#opkey').value) || undefined });
+  if (out && out.ok === false) { toast(out.error || 'Operator key required', 'err'); return; }
   toast('Ledger reset — the tour starts fresh', 'ok');
   await refresh();
 };

@@ -54,10 +54,63 @@
       },
       "site_sig": "67af45da9a7fc4d2aede6ed5b3323429346dc94b192666ea57b336e3f3645d23bd86bb9ffdef36cd232350c20f30872e13e5b4eab6621e85c1b6c0ee1080fc78",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0002-0a46",
+      "site": "villain",
+      "site_id": "site://cobalt-digital",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-09T00:35:50.956Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 1,
+        "price": 9
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0002-0a46",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:35:50.956Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 9
+        }
+      },
+      "agent_sig": "ab586a878e00b4abd3f7756265395b0813b29f2c46ed0a5e387010076046fdb93e80237af8c3ef918e714f062fe2e0ab76bb68397aca2d84868ad086be9fe4bb",
+      "site_claim": {
+        "action_id": "act_0002-0a46",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:35:50.948Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "bcdf7d6fdcc0f7e898a1f6613c0244a16ee1971024e31533df143ce2f7b7002aeafa5049d3b449a75c76ea8f80c8d04c58ed8e8d351c015d4b78713fc36f6be7",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 1,
-  "wallet": 76,
+  "seq": 2,
+  "wallet": 67,
   "credits": {}
 }

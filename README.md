@@ -362,13 +362,8 @@ scripts/build-check.js  the deploy gate Vercel runs as the build step
 vercel.json     pinned deploy config + route table (API + agent discovery manifest)
 ```
 
-## Honest limitations
+## Limitations
 
-- **No payment rail is connected.** The dollars in this deployment are demo credits —
-  an entry in the ledger, not custodial money, and neither testnet tokens nor real
-  currency. Pacioli is a record layer, not a money layer: it is designed to sit on top
-  of any rail (card, stablecoin, bank transfer). Whatever rail settles, both parties
-  still sign what happened — the receipt layer never changes.
 - **Consistency, not truth.** Matching signatures prove the two sides tell the same
   story, not that the story is true. If agent and merchant collude, receipts reconcile —
   that is why the agent also signs buyer-verifiable outcomes (what arrived, what left the

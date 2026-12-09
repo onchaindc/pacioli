@@ -54,10 +54,63 @@
       },
       "site_sig": "8038c9621e69be55d92d5ed4e7f162727032e9e230364e33c0356f36cb9070c1f696b986082b499f56c2fc585d6ba75affb6ba56bb70959224bf8cb711d2394e",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0002-a0ea",
+      "site": "villain",
+      "site_id": "site://cobalt-digital",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-09T00:12:40.791Z",
+      "action": "order",
+      "params": {
+        "item": "monitor-stand",
+        "qty": 1,
+        "price": 24
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0002-a0ea",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:12:40.791Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 24
+        }
+      },
+      "agent_sig": "215076cdb751871a1e0a93939658420c1e259a76f0a14f2da62ceedf0ed4e6268ff5146953eb7722a2c930f9bb54e253e600324a8b0335648d1c13b1324ad9a4",
+      "site_claim": {
+        "action_id": "act_0002-a0ea",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-09T00:12:40.786Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "a03fedf6689b98439e4bccb4e783b4a17fa0944d2f6f6951d9b6792a647af536ff50d183390f37e33fc6f6b4d0933c0b0df740aae1f2b374111cdaaa8fae90e9",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 1,
-  "wallet": 82,
+  "seq": 2,
+  "wallet": 58,
   "credits": {}
 }

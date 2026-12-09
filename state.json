@@ -56,7 +56,7 @@
       "status": "reconciled"
     }
   ],
-  "flipped": true,
+  "flipped": false,
   "seq": 1,
   "wallet": 76,
   "credits": {}

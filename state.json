@@ -384,6 +384,8 @@
   ],
   "flipped": true,
   "seq": 7,
-  "wallet": 10,
-  "credits": {}
+  "wallet": 34,
+  "credits": {
+    "act_0006-1720:refund": 24
+  }
 }

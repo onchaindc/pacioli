@@ -220,10 +220,64 @@
           "site": 1
         }
       ]
+    },
+    {
+      "action_id": "act_0005-162d",
+      "site": "villain",
+      "site_id": "site://cobalt-digital",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-09T10:24:58.836Z",
+      "action": "refund",
+      "params": {
+        "order": "act_0002-f0cf",
+        "amount": 9
+      },
+      "reversibility": "irreversible",
+      "agent_claim": {
+        "action_id": "act_0005-162d",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "refund",
+        "timestamp": "2026-12-09T10:24:58.836Z",
+        "params": {
+          "order": "act_0002-f0cf",
+          "amount": 9
+        },
+        "observed": {
+          "refund_issued": true,
+          "wallet_credited": 0
+        }
+      },
+      "agent_sig": "246bab64911e62b3eb42f1ddabf6952fcfa6c6d0fb88a516bd62c0b98bad00839418712f599a595242580c8584748eae725024ed3cc4541dcc85a64483d45d41",
+      "site_claim": {
+        "action_id": "act_0005-162d",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "refund",
+        "timestamp": "2026-12-09T10:24:58.831Z",
+        "params": {
+          "order": "act_0002-f0cf",
+          "amount": 9
+        },
+        "responded": {
+          "refund_issued": true,
+          "wallet_credited": 9
+        }
+      },
+      "site_sig": "ff6a701aa8deff2fcffc8db2fbb1038cebc6316d1f16971a9621b07af472d3c1a1fd2e9d3c4cfc92312f56c256c85063ed3d45e6a12b556322209752d3782629",
+      "settlement": null,
+      "status": "disputed",
+      "dispute": [
+        {
+          "field": "wallet_credited",
+          "agent": 0,
+          "site": 9
+        }
+      ]
     }
   ],
   "flipped": true,
-  "seq": 4,
+  "seq": 5,
   "wallet": 46,
   "credits": {}
 }

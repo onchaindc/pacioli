@@ -755,6 +755,7 @@ async function manifest() {
       rule: 'credits move only against merchant-signed instructions; the bank returns a bank-signed settlement receipt',
       verify_recipe: 'crypto.subtle.verify(ECDSA/SHA-256, bank_public_key, bank_sig, canon({ instruction, wallet, credited }))',
     },
+    unit_of_account: 'demo credits — no payment rail is connected in this deployment; the wallet is a ledger entry, not a custodial balance. The receipt layer is rail-agnostic: whatever rail settles, both parties still sign what happened',
     endpoints: {
       state: 'GET /api/state (GET /api/state/fresh forces a consistent read)',
       buy: 'POST /api/buy { site, item, qty, irreversible?, confirm? } — agent orchestration: calls the merchant over HTTP, verifies its signature, signs its own claim, journals the pair',

@@ -374,10 +374,68 @@
       },
       "site_sig": "db3c3407826b40065f194617ebbeb3958443999f271de774810128ac9a59f47b2ac7e62d36989bc062a7292868d30d1b8a6c85a812477b57adc58fa93595d38e",
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0007-b1ea",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-09T00:12:56.273Z",
+      "action": "refund",
+      "params": {
+        "order": "act_0006-08be",
+        "amount": 9
+      },
+      "reversibility": "irreversible",
+      "agent_claim": {
+        "action_id": "act_0007-b1ea",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "refund",
+        "timestamp": "2026-12-09T00:12:56.273Z",
+        "params": {
+          "order": "act_0006-08be",
+          "amount": 9
+        },
+        "observed": {
+          "refund_issued": true,
+          "wallet_credited": 9
+        }
+      },
+      "agent_sig": "88da3dcda5fe5b213aa6bff836b563ca984b2413703e743570d3aa665f47e8bf9663ca7b4f01fad5c7bfa37f9c4145ca8c47dd11d5ac232f8dc4d180c6bc41ed",
+      "site_claim": {
+        "action_id": "act_0007-b1ea",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "refund",
+        "timestamp": "2026-12-09T00:12:56.267Z",
+        "params": {
+          "order": "act_0006-08be",
+          "amount": 9
+        },
+        "responded": {
+          "refund_issued": true,
+          "wallet_credited": 9
+        }
+      },
+      "site_sig": "1c0fbb54808d1c01e27e11280e5a4c0c80f158afc629a5983d86afb199bf7baca857d6aff269085f4ec31d960d87c3de8c272f5a1bafe02793c4b4bc7866f780",
+      "settlement": {
+        "instruction": {
+          "action": "settle",
+          "order": "act_0006-08be",
+          "kind": "refund",
+          "amount": 9,
+          "merchant": "honest"
+        },
+        "wallet": 55,
+        "credited": 9,
+        "bank_sig": "758c3c18283425f964deff5b763d85d4d3c0b535df70a7126ec2eb62426a670de81784de7d68a699ca847d5843198a0c3c645bce3fed4c04574c51b10917d129"
+      },
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 6,
+  "seq": 7,
   "wallet": 55,
   "credits": {
     "act_0001-9f4f:cancel": 18,

@@ -63,6 +63,7 @@
           <button class="btn btn-primary" id="verify-btn">Verify signatures</button>
           <button class="btn btn-outline" id="verify-all-btn">Verify every receipt</button>
           <button class="btn btn-outline-danger" id="tamper-btn">Run the tamper test</button>
+          <button class="btn btn-ghost" id="copy-report" title="Copy a plain-text proof of what this tab checked">Copy report</button>
         </div>
       </div>
       <p class="note" id="pick-note">The verifier rebuilds the canonical form of each claim in this tab, then checks the 64-byte signatures — agent, merchant, compensation and the settlement bank — with <span class="mono">crypto.subtle.verify</span>.</p>
@@ -99,7 +100,7 @@
       <em>valid</em> signatures telling two different stories — not a broken signature.
     </div>
 
-    <p class="note" id="verify-all-note"></p>
+    <p class="note" id="verify-all-note" aria-live="polite"></p>
 
     <div class="list-head" style="margin-top: 40px">
       <h2>Published public keys</h2>
@@ -115,7 +116,7 @@
     </div>
 
     <div class="code">
-      <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">terminal · zero dependencies · Node 18+</span></div>
+      <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">terminal · no client libraries · Node 18+</span></div>
       <pre><span class="c"># prefer the terminal? the same verification, no libraries:</span>
 node verify.mjs   <span class="c"># full script in the README</span></pre>
     </div>

@@ -16,7 +16,7 @@ function heroReceiptHtml(s) {
     ? '<div class="rc-line"><span>item</span><b>' + esc(ITEMS[p.item] || p.item) + ' × ' + p.qty + '</b></div>' +
       '<div class="rc-line"><span>amount</span><span class="amt">' + money(p.price) + '</span></div>' +
       '<div class="rc-line"><span>agent observed</span><b>' + (a.observed ? a.observed.delivered_qty : '?') + ' delivered · ' + money(a.observed && a.observed.wallet_debited) + ' paid</b></div>' +
-      '<div class="rc-line' + (r.status === 'disputed' ? ' diff' : '') + '"><span>merchant signed</span><b>' + (m.responded ? m.responded.delivered_qty : '?') + ' delivered · ' + (m.responded && m.responded.settled ? 'settled' : 'open') + '</b></div>'
+      '<div class="rc-line' + (r.status === 'disputed' ? ' diff' : '') + '"><span>merchant signed</span><b>' + (m.responded ? m.responded.delivered_qty : '?') + ' delivered · ' + (m.responded && m.responded.order_confirmed ? 'confirmed' : 'not confirmed') + '</b></div>'
     : '<div class="rc-line"><span>refund of</span><b>' + esc(p.order) + '</b></div>' +
       '<div class="rc-line"><span>amount</span><span class="amt">' + money(p.amount) + '</span></div>' +
       '<div class="rc-line"><span>agent observed</span><b>' + money(a.observed && a.observed.wallet_credited) + ' received</b></div>' +
@@ -84,6 +84,16 @@ async function tick() {
   renderHero(s);
   renderTape(s);
 }
+
+// the four numbers are doors: each opens the ledger already filtered to that view
+document.querySelectorAll('.kpi[data-go]').forEach(card => {
+  const go = () => { location.href = card.dataset.go; };
+  card.tabIndex = 0;
+  card.setAttribute('role', 'link');
+  card.setAttribute('aria-label', card.querySelector('.kpi-label').textContent + ' — open in the ledger');
+  card.onclick = go;
+  card.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+});
 
 startPolling(tick, 3000);
 window.PacioliMobile && PacioliMobile.onSync(tick);

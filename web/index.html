@@ -73,7 +73,7 @@
             <div class="rc-skeleton">loading the newest receipt from the ledger…</div>
           </div>
         </div>
-        <div class="hero-receipt-caption"><span class="live-dot"></span> newest receipt · public ledger</div>
+        <div class="hero-receipt-caption"><span class="live-dot"></span> newest receipt · click to inspect</div>
       </div>
     </div>
   </section>
@@ -95,22 +95,22 @@
         <span class="kpi-updated" id="kpi-updated">syncing…</span>
       </div>
       <div class="kpis">
-        <div class="kpi">
+        <div class="kpi" data-go="ledger.html" title="Open every receipt in the ledger">
           <span class="kpi-label">Receipts signed</span>
           <b class="kpi-value" id="stat-receipts">—</b>
           <span class="kpi-sub">on this deployment</span>
         </div>
-        <div class="kpi danger">
+        <div class="kpi danger" data-go="ledger.html?status=disputed" title="Open only the disputed receipts">
           <span class="kpi-label">Disputes caught</span>
           <b class="kpi-value" id="stat-disputes">—</b>
           <span class="kpi-sub">public and permanent</span>
         </div>
-        <div class="kpi">
+        <div class="kpi" data-go="ledger.html?site=honest" title="Open Meridian Supply's receipts">
           <span class="kpi-label">Meridian Supply</span>
           <b class="kpi-value" id="stat-meridian">—</b>
           <span class="kpi-sub">trust score / 100</span>
         </div>
-        <div class="kpi">
+        <div class="kpi" data-go="ledger.html?site=villain" title="Open Cobalt Digital's receipts">
           <span class="kpi-label">Cobalt Digital</span>
           <b class="kpi-value" id="stat-cobalt">—</b>
           <span class="kpi-sub">trust score / 100</span>
@@ -279,7 +279,7 @@
         <ul class="check-list">
           <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><span>Public keys with human-readable fingerprints, published on every read.</span></li>
           <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><span>No blockchain, no wallet, no plugin — HTTPS, JSON and ECDSA.</span></li>
-          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><span>The whole protocol is one zero-dependency serverless function.</span></li>
+          <li><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg><span>The whole protocol is one serverless function; the browser client stays dependency-free.</span></li>
         </ul>
         <div class="hero-actions" style="margin-top: 28px; margin-bottom: 0;">
           <a class="btn btn-outline" href="verify.html">Verify a receipt</a>

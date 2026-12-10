@@ -195,6 +195,8 @@
             </label>
             <button class="btn btn-primary" id="pg-send">Send request</button>
             <button class="btn btn-ghost" id="pg-curl">Copy as curl</button>
+            <button class="btn btn-ghost" id="pg-copy">Copy response</button>
+            <button class="btn btn-ghost" id="pg-last" hidden>Use newest order</button>
             <span class="pg-meta" id="pg-meta">ready</span>
           </div>
           <div class="pg-grid">
@@ -204,7 +206,7 @@
             </div>
             <div class="pg-col">
               <label>Response</label>
-              <pre class="pg-response" id="pg-response">// press “Send request” to call the live API</pre>
+              <pre class="pg-response" id="pg-response" aria-live="polite">// press “Send request” to call the live API</pre>
             </div>
           </div>
         </div>

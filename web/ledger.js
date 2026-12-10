@@ -2,8 +2,11 @@
 // All renders are change-only (see site.js) — the poll never flickers.
 let state = null;
 let prevScores = { honest: null, villain: null };
-let statusFilter = 'all';
-let siteFilter = 'all';
+const STATUSES = ['all', 'reconciled', 'disputed', 'rolled_back'];
+const SITES = ['all', 'honest', 'villain'];
+const urlParams = new URLSearchParams(location.search);
+let statusFilter = STATUSES.includes(urlParams.get('status')) ? urlParams.get('status') : 'all';
+let siteFilter = SITES.includes(urlParams.get('site')) ? urlParams.get('site') : 'all';
 
 function setFilters() {
   document.querySelectorAll('#status-chips .chip').forEach(c => c.classList.toggle('active', c.dataset.status === statusFilter));
@@ -24,6 +27,18 @@ function applyFilters() {
   setText('#filter-count', shown + ' of ' + total);
   const noMatch = $('#ledger-no-match');
   if (noMatch) noMatch.hidden = !(total > 0 && shown === 0);
+  const active = statusFilter !== 'all' || siteFilter !== 'all' || !!q;
+  const reset = $('#filter-reset');
+  if (reset) reset.hidden = !active;
+
+  // a filtered view is worth sharing: keep status, merchant and query in the URL
+  try {
+    const u = new URL(location.href);
+    statusFilter === 'all' ? u.searchParams.delete('status') : u.searchParams.set('status', statusFilter);
+    siteFilter === 'all' ? u.searchParams.delete('site') : u.searchParams.set('site', siteFilter);
+    q ? u.searchParams.set('q', q) : u.searchParams.delete('q');
+    history.replaceState(null, '', u.pathname + u.search);
+  } catch (e) { /* history unavailable */ }
 }
 
 function renderCounts(s) {
@@ -58,12 +73,15 @@ document.querySelectorAll('#status-chips .chip').forEach(c => {
 document.querySelectorAll('#site-chips .chip').forEach(c => {
   c.onclick = () => { siteFilter = c.dataset.site; setFilters(); applyFilters(); };
 });
+$('#ledger-search').value = urlParams.get('q') || '';
 setFilters();
 $('#ledger-search').addEventListener('input', applyFilters);
-$('#clear-filters').onclick = () => {
-  statusFilter = 'all'; siteFilter = 'all'; $('#ledger-search').value = '';
-  setFilters(); applyFilters();
-};
+document.querySelectorAll('#clear-filters, #filter-reset').forEach(b => {
+  b.onclick = () => {
+    statusFilter = 'all'; siteFilter = 'all'; $('#ledger-search').value = '';
+    setFilters(); applyFilters();
+  };
+});
 
 startPolling(refresh, 2500);
 document.addEventListener('pacioli:refresh', refresh);

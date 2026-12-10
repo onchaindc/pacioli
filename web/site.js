@@ -70,8 +70,10 @@ function toast(msg, cls) {
   t.textContent = msg;
   t.className = cls || '';
   t.hidden = false;
+  t.title = 'Click to dismiss';
+  t.onclick = () => { t.hidden = true; clearTimeout(t._h); };
   clearTimeout(t._h);
-  t._h = setTimeout(() => { t.hidden = true; }, 4200);
+  t._h = setTimeout(() => { t.hidden = true; }, 5200);
 }
 
 async function copyText(text) {
@@ -161,12 +163,36 @@ async function verifySig(spkiHex, claim, sigHex) {
 // ---------- state fetching + site-wide chrome ----------
 async function loadState() {
   const s = await api('state');
-  if (s.error) { console.warn('pacioli:', s.error); return null; }
+  if (s.error) { console.warn('pacioli:', s.error); setConnection(false); return null; }
   window.__pstate = s;
+  setConnection(true);
   renderBanner(s);
   renderLedgerMeta(s);
   wireTopupButton();
   return s;
+}
+
+// A quiet, dismissible notice — never a broken-looking page. The next poll retries.
+function setConnection(ok) {
+  let bar = $('#offline-bar');
+  if (ok) { if (bar) bar.remove(); return; }
+  if (bar) return;
+  bar = document.createElement('div');
+  bar.id = 'offline-bar';
+  bar.className = 'offline-bar';
+  bar.setAttribute('role', 'status');
+  bar.innerHTML = '<span class="live-dot"></span><span>Ledger unreachable — reconnecting…</span>' +
+    '<button class="btn btn-outline btn-sm" type="button">Retry now</button>';
+  bar.querySelector('button').onclick = async (e) => {
+    const b = e.currentTarget;
+    bar.classList.add('busy');
+    b.disabled = true;
+    b.textContent = 'Trying…';
+    const s = await loadState();
+    if (!s) { bar.classList.remove('busy'); b.disabled = false; b.textContent = 'Retry now'; }
+    else document.dispatchEvent(new CustomEvent('pacioli:refresh'));
+  };
+  document.body.appendChild(bar);
 }
 
 function renderBanner(state) {
@@ -213,14 +239,13 @@ function claimBits(r) {
   const a = r.agent_claim || {}, s = r.site_claim || {};
   if (r.action === 'order') {
     return {
-      agent: 'delivered ' + (a.observed ? a.observed.delivered_qty : '?') + '/' + a.params.qty + ' · paid ' + money(a.observed && a.observed.wallet_debited),
-      site: 'delivered ' + (s.responded ? s.responded.delivered_qty : '?') + '/' + s.params.qty + ' · ' + (s.responded && s.responded.settled ? 'settled' : 'not settled'),
+      agent: 'paid ' + money(a.observed && a.observed.wallet_debited) + ' · got ' + (a.observed ? a.observed.delivered_qty : '?') + '/' + a.params.qty,
+      site: (s.responded && s.responded.order_confirmed ? 'confirmed ' : 'claimed ') + (s.responded ? s.responded.delivered_qty : '?') + '/' + s.params.qty,
     };
   }
   if (r.action === 'refund') {
-    const bank = r.settlement ? ' · bank-certified' : ' · no settlement';
     return {
-      agent: 'received ' + money(a.observed && a.observed.wallet_credited) + bank,
+      agent: 'received ' + money(a.observed && a.observed.wallet_credited) + (r.settlement ? ' · settled' : ' · no settlement'),
       site: 'refunded ' + money(s.responded && s.responded.wallet_credited) + (r.settlement ? ' · settled' : ' · not settled'),
     };
   }
@@ -293,8 +318,8 @@ function receiptRowHtml(r, state, withActions) {
       : esc(merchantName(r.site)) + '<small>' + (r.site === 'honest' ? 'baseline merchant' : 'hosted merchant') + '</small>') + '</div>' +
     '<div class="rrow-item">' + itemText(r) + '<small>' + amountText(r) + ' · ' + timeAgo(r.timestamp) + '</small></div>' +
     '<div class="rrow-claims"><span>agent · ' + esc(bits.agent) + '</span><span>site&nbsp; · ' + esc(bits.site) + '</span>' + diff + comp + pay + '</div>' +
-    '<div class="rrow-status">' + statusPill(r) + '</div>' +
-    (withActions ? '<div class="rrow-actions">' + actions + '</div>' : '<span class="rrow-open">›</span>')
+    '<div class="rrow-status">' + statusPill(r) + (withActions ? '' : '<span class="rrow-chev" aria-hidden="true">›</span>') + '</div>' +
+    (withActions ? '<div class="rrow-actions">' + actions + '</div>' : '')
   );
 }
 
@@ -314,7 +339,7 @@ function renderReceiptsInto(sel, state, withActions) {
     if (!row) {
       row = document.createElement('article');
       row.dataset.rid = r.action_id;
-      row.className = 'rrow row-' + r.status;
+      row.className = 'rrow row-' + r.status + (withActions ? '' : ' no-actions');
       row.setAttribute('role', 'button');
       row.tabIndex = 0;
       row.setAttribute('aria-label', 'Inspect receipt ' + r.action_id);
@@ -324,7 +349,7 @@ function renderReceiptsInto(sel, state, withActions) {
       row.classList.add('row-new');
       setTimeout(() => row.classList.remove('row-new'), 950);
     } else if (row.dataset.json !== json) {
-      row.className = 'rrow row-' + r.status;
+      row.className = 'rrow row-' + r.status + (withActions ? '' : ' no-actions');
       row.innerHTML = receiptRowHtml(r, state, withActions);
       wireRow(row, r, state);
     }
@@ -502,9 +527,12 @@ function ensureDrawer() {
   overlay.innerHTML =
     '<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">' +
     '<div class="drawer-head">' +
-    '<div><div class="dr-eyebrow">receipt evidence</div><div class="drawer-title" id="drawer-title">—</div><div class="drawer-sub" id="drawer-sub"></div></div>' +
+    '<div><div class="dr-eyebrow">receipt evidence</div><div class="drawer-title" id="drawer-title">—</div><div class="drawer-sub" id="drawer-sub"></div><div class="drawer-pos" id="drawer-pos"></div></div>' +
+    '<div class="drawer-tools">' +
+    '<button class="icon-btn" id="drawer-prev" aria-label="Newer receipt" title="Newer receipt (←)">←</button>' +
+    '<button class="icon-btn" id="drawer-next" aria-label="Older receipt" title="Older receipt (→)">→</button>' +
     '<button class="drawer-close" aria-label="Close receipt">✕</button>' +
-    '</div><div class="drawer-body" id="drawer-body"></div></aside>';
+    '</div></div><div class="drawer-body" id="drawer-body"></div><div class="drawer-foot" id="drawer-foot"></div></aside>';
   document.body.appendChild(overlay);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) closeDrawer(); });
   overlay.querySelector('.drawer-close').onclick = closeDrawer;
@@ -514,6 +542,7 @@ function ensureDrawer() {
 function closeDrawer() {
   const overlay = $('#drawer-backdrop');
   if (!overlay) return;
+  window.__drawerId = null;
   const drawer = $('#drawer');
   drawer.classList.remove('open');
   overlay.classList.remove('open');
@@ -544,8 +573,13 @@ function settlementHtml(settlement) {
 async function openReceipt(id, state) {
   state = state || window.__pstate || await loadState();
   if (!state) { toast('Could not load the ledger', 'err'); return; }
-  const r = state.receipts.find(x => x.action_id === id);
+    const r = state.receipts.find(x => x.action_id === id);
   if (!r) { toast('Receipt not found', 'err'); return; }
+  const order = [...state.receipts].reverse();
+  const idx = order.findIndex(x => x.action_id === id);
+  const firstPaint = window.__drawerId !== id;
+  window.__drawerId = id;
+
   // evidence is meant to be shared: keep the URL pointing at the receipt being inspected
   try {
     const u = new URL(location.href);
@@ -568,6 +602,18 @@ async function openReceipt(id, state) {
     '<span class="status ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span>' +
     '<span>' + esc(merchantName(r.site)) + '</span><span>·</span><span>' + esc(timeAgo(r.timestamp)) + '</span>' +
     '<span>·</span><span class="mono" style="font-size:10px;color:var(--faint)">' + esc(r.reversibility) + '</span>';
+  const pos = $('#drawer-pos');
+  if (pos) pos.textContent = 'receipt ' + (idx + 1) + ' of ' + order.length + ' · newest first';
+  const prevBtn = $('#drawer-prev');
+  const nextBtn = $('#drawer-next');
+  if (prevBtn) {
+    prevBtn.disabled = idx <= 0;
+    prevBtn.onclick = () => { const nx = order[idx - 1]; if (nx) openReceipt(nx.action_id, state); };
+  }
+  if (nextBtn) {
+    nextBtn.disabled = idx >= order.length - 1;
+    nextBtn.onclick = () => { const nx = order[idx + 1]; if (nx) openReceipt(nx.action_id, state); };
+  }
 
   const bits = claimBits(r);
   if (r.action === 'topup') return openTopupDrawer(r, state);
@@ -579,6 +625,7 @@ async function openReceipt(id, state) {
   const actions =
     (canCompensate && r.reversibility === 'compensable' ? '<button class="btn btn-outline btn-sm" data-dact="cancel">Roll back</button>' : '') +
     (canCompensate ? '<button class="btn btn-outline btn-sm" data-dact="refund">Request refund</button>' : '') +
+    '<a class="btn btn-ghost btn-sm" href="verify.html?receipt=' + encodeURIComponent(r.action_id) + '">Verify in depth</a>' +
     '<button class="btn btn-ghost btn-sm" data-dact="link">Copy link</button>' +
     '<button class="btn btn-ghost btn-sm" data-dact="copy">Copy receipt JSON</button>';
 
@@ -614,8 +661,10 @@ async function openReceipt(id, state) {
       '<div class="settle-row"><span>tx</span><b><a class="tx-link" href="' + esc(basescanUrl(r.payment)) + '" target="_blank" rel="noopener">view on basescan ↗</a></b></div>' +
       '</div></div>' : '') +
     '<div class="d-section"><div class="d-label">offline verification <span class="line"></span></div>' +
-      '<p class="note">Every signature the ledger carries — both claims, any compensation pair and any bank settlement — is re-checked in this tab with WebCrypto. No trust in the server is required.</p></div>' +
-    '<div class="drawer-actions">' + actions + '</div>';
+      '<p class="note">Every signature the ledger carries — both claims, any compensation pair and any bank settlement — is re-checked in this tab with WebCrypto. No trust in the server is required.</p></div>';
+  const foot = $('#drawer-foot');
+  if (foot) foot.innerHTML = '<div class="drawer-actions">' + actions + '</div>';
+  if (firstPaint) $('#drawer-body').scrollTop = 0;
 
   drawer.querySelectorAll('[data-dact]').forEach(b => {
     b.onclick = async () => {
@@ -693,18 +742,42 @@ function ensurePalette() {
   input.addEventListener('input', () => renderPalette(input.value));
   input.addEventListener('keydown', (e) => {
     const items = [...$('#palette-list').querySelectorAll('.palette-item')];
+    if (!items.length) return;
     const idx = items.findIndex(x => x.classList.contains('active'));
-    if (e.key === 'ArrowDown') { e.preventDefault(); items[Math.min(items.length - 1, idx + 1)]?.classList.add('active'); items[Math.min(items.length - 1, idx + 1)]?.scrollIntoView({ block: 'nearest' }); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); items[Math.max(0, idx - 1)]?.classList.add('active'); items[Math.max(0, idx - 1)]?.scrollIntoView({ block: 'nearest' }); }
-    else if (e.key === 'Enter') { e.preventDefault(); (items[idx] || items[0])?.click(); }
+    const move = (n) => {
+      const el = items[n];
+      if (!el) return;
+      items.forEach(x => x.classList.remove('active'));
+      el.classList.add('active');
+      el.scrollIntoView({ block: 'nearest' });
+    };
+    if (e.key === 'ArrowDown') { e.preventDefault(); move(Math.min(items.length - 1, idx + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); move(Math.max(0, idx - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); (items[idx] || items[0]).click(); }
   });
   return el;
+}
+
+function paletteItems(term) {
+  const base = PALETTE_ITEMS.filter(it => !term || (it.label + ' ' + it.desc + ' ' + it.section).toLowerCase().includes(term));
+  const s = window.__pstate;
+  const all = s ? [...s.receipts].reverse() : [];
+  const hits = (term
+    ? all.filter(r => (r.action_id + ' ' + merchantName(r.site) + ' ' + r.action + ' ' + r.status).toLowerCase().includes(term))
+    : all.slice(0, 4))
+    .map(r => ({
+      section: term ? 'Receipts' : 'Recent receipts',
+      label: r.action_id,
+      desc: merchantName(r.site) + ' · ' + r.status.replace('_', ' '),
+      receipt: r.action_id,
+    }));
+  return base.concat(hits);
 }
 
 function renderPalette(q) {
   const term = String(q || '').trim().toLowerCase();
   const list = $('#palette-list');
-  const items = PALETTE_ITEMS.filter(it => !term || (it.label + ' ' + it.desc + ' ' + it.section).toLowerCase().includes(term));
+  const items = paletteItems(term);
   if (!items.length) { list.innerHTML = '<div class="palette-empty">No matches</div>'; return; }
   list.innerHTML = '';
   let section = '';
@@ -717,8 +790,9 @@ function renderPalette(q) {
       list.appendChild(h);
     }
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = 'palette-item' + (i === 0 ? ' active' : '');
-    b.innerHTML = '<span>' + esc(it.label) + '</span><span class="p-desc">' + esc(it.desc) + '</span>';
+    b.innerHTML = (it.receipt ? '<span class="mono">' : '<span>') + esc(it.label) + '</span><span class="p-desc">' + esc(it.desc) + '</span>';
     b.onclick = () => { closePalette(); runPaletteItem(it); };
     list.appendChild(b);
   });
@@ -743,6 +817,11 @@ function closePalette() {
 
 async function runPaletteItem(it) {
   if (it.href) { location.href = it.href; return; }
+  if (it.receipt) {
+    const s = window.__pstate || await loadState();
+    if (s) openReceipt(it.receipt, s);
+    return;
+  }
   if (it.action === 'flip') {
     const out = await api('flip', {});
     toast(out.message || (out.flipped ? 'Cobalt Digital is dishonest now' : 'Cobalt Digital is honest again'), out.flipped ? 'err' : 'ok');
@@ -856,16 +935,34 @@ function initToc() {
 (function setActiveNav() {
   const here = location.pathname.split('/').pop() || 'index.html';
   document.querySelectorAll('.site-nav a').forEach(a => {
-    if (a.getAttribute('href') === here) a.classList.add('active');
+    if (a.getAttribute('href') === here) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); }
   });
 })();
 
 // global keyboard + copy delegation
 document.addEventListener('keydown', (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); paletteOpen ? closePalette() : openPalette(); }
+  const target = e.target && e.target.nodeType === 1 ? e.target : document.body;
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); paletteOpen ? closePalette() : openPalette(); return; }
   if (e.key === 'Escape') {
+    if ($('#help-overlay')) $('#help-overlay').hidden = true;
     if (paletteOpen) closePalette();
     else if ($('#drawer') && $('#drawer').classList.contains('open')) closeDrawer();
+    return;
+  }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '?') { e.preventDefault(); openHelp(); return; }
+  if (e.key === '/') {
+    const search = $('#ledger-search');
+    e.preventDefault();
+    if (search) { search.focus(); search.select(); } else openPalette();
+    return;
+  }
+  const drawer = $('#drawer');
+  if (drawer && drawer.classList.contains('open') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const btn = e.key === 'ArrowLeft' ? $('#drawer-prev') : $('#drawer-next');
+    if (btn && !btn.disabled) btn.click();
   }
 });
 document.addEventListener('click', async (e) => {
@@ -1007,3 +1104,112 @@ setTimeout(() => { if (!window.__pstate) loadState(); }, 350);
   if (!id) return;
   setTimeout(async () => { const s = window.__pstate || await loadState(); if (s) openReceipt(id, s); }, 450);
 })();
+
+// ---------- round two: small courtesies ----------
+// Platform-correct key hints, a skip link, a shortcuts sheet, focus that stays
+// inside dialogs, and a header that shows when the page has moved under it.
+const isMacPlatform = () => /mac|iphone|ipad/i.test(
+  (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''
+);
+
+function openHelp() {
+  let overlay = $('#help-overlay');
+  if (!overlay) {
+    const mod = isMacPlatform() ? '⌘' : 'Ctrl';
+    overlay = document.createElement('div');
+    overlay.id = 'help-overlay';
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML =
+      '<div class="modal help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">' +
+        '<div class="help-head"><h2 id="help-title">Keyboard &amp; pointers</h2>' +
+        '<button class="drawer-close" aria-label="Close shortcuts">✕</button></div>' +
+        '<p class="help-sub">No hidden modes. Every number, signature and key on this site can be copied, and every receipt opens as evidence.</p>' +
+        '<div class="help-list">' +
+          '<div class="help-row"><span>Open the command palette</span><span class="keys"><kbd>' + mod + '</kbd><kbd>K</kbd></span></div>' +
+          '<div class="help-row"><span>Search the ledger</span><span class="keys"><kbd>/</kbd></span></div>' +
+          '<div class="help-row"><span>Move between open receipts</span><span class="keys"><kbd>←</kbd><kbd>→</kbd></span></div>' +
+          '<div class="help-row"><span>Close a panel or dialog</span><span class="keys"><kbd>Esc</kbd></span></div>' +
+          '<div class="help-row"><span>Show this sheet</span><span class="keys"><kbd>?</kbd></span></div>' +
+        '</div>' +
+        '<div class="modal-actions"><button class="btn btn-primary" type="button" data-help-close>Got it</button></div>' +
+      '</div>';
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.hidden = true; });
+    overlay.querySelector('.drawer-close').onclick = () => { overlay.hidden = true; };
+    overlay.querySelector('[data-help-close]').onclick = () => { overlay.hidden = true; };
+    document.body.appendChild(overlay);
+  }
+  overlay.hidden = false;
+  const close = overlay.querySelector('[data-help-close]');
+  if (close) close.focus();
+}
+
+(function platformKeys() {
+  const btn = $('#palette-open');
+  if (!btn) return;
+  const mac = isMacPlatform();
+  btn.textContent = mac ? '⌘ K' : 'Ctrl K';
+  btn.setAttribute('aria-label', 'Open command palette (' + (mac ? 'Command K' : 'Control K') + ')');
+})();
+
+(function skipLink() {
+  const main = document.querySelector('main');
+  if (!main || document.querySelector('.skip-link')) return;
+  if (!main.id) main.id = 'main';
+  const a = document.createElement('a');
+  a.className = 'skip-link';
+  a.href = '#main';
+  a.textContent = 'Skip to content';
+  document.body.prepend(a);
+})();
+
+(function helpButton() {
+  const actions = document.querySelector('.header-actions');
+  if (!actions || $('#help-open')) return;
+  const b = document.createElement('button');
+  b.id = 'help-open';
+  b.type = 'button';
+  b.className = 'kbd-btn help-btn';
+  b.textContent = '?';
+  b.title = 'Keyboard shortcuts (?)';
+  b.setAttribute('aria-label', 'Keyboard shortcuts');
+  b.onclick = openHelp;
+  actions.insertBefore(b, actions.firstChild);
+})();
+
+(function headerCta() {
+  // the CTA should always offer the next useful page, never the one you are on
+  const here = location.pathname.split('/').pop() || 'index.html';
+  const cta = document.querySelector('.header-cta');
+  if (!cta) return;
+  if (here === 'demo.html') { cta.href = 'ledger.html'; cta.textContent = 'Open the ledger'; }
+  else if (here === 'ledger.html') { cta.href = 'demo.html'; cta.textContent = 'Run the demo'; }
+  else if (here === 'verify.html') { cta.href = 'demo.html'; cta.textContent = 'Run the demo'; }
+})();
+
+(function headerShadow() {
+  const hdr = document.querySelector('.site-header');
+  if (!hdr) return;
+  const update = () => hdr.classList.toggle('scrolled', window.scrollY > 8);
+  update();
+  addEventListener('scroll', update, { passive: true });
+})();
+
+// keep Tab inside an open dialog, and hand focus back when it closes
+function trapTab(e, root) {
+  if (e.key !== 'Tab') return;
+  const f = [...root.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    .filter(el => el.getClientRects().length > 0);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab') return;
+  const drawer = $('#drawer');
+  if (drawer && drawer.classList.contains('open')) { trapTab(e, drawer); return; }
+  const palette = $('#palette-backdrop');
+  if (palette && !palette.hidden) { trapTab(e, palette); return; }
+  const help = $('#help-overlay');
+  if (help && !help.hidden) trapTab(e, help);
+});

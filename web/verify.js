@@ -4,6 +4,9 @@
 let state = null;
 let current = null;
 let currentSel = null;
+let lastResult = null;
+
+const urlReceipt = new URLSearchParams(location.search).get('receipt');
 
 const setBadge = (id, ok) => {
   const b = $(id);
@@ -50,6 +53,10 @@ async function verifyCurrent(showToast) {
   setBadge('#badge-agent', agentOk);
   setBadge('#badge-site', siteOk);
   if (settle) setBadge('#badge-settlement', bankOk);
+  lastResult = {
+    id: current.action_id, at: new Date().toISOString(),
+    agentOk, siteOk, bankOk: settle ? bankOk : null, hasSettlement: !!settle,
+  };
   if (showToast) toast(agentOk && siteOk && bankOk
     ? 'Signatures rebuilt from canonical JSON and checked with WebCrypto' + (settle ? ' — including the bank settlement' : '')
     : 'A signature failed — the claim or the key does not match', agentOk && siteOk && bankOk ? 'ok' : 'err');
@@ -75,6 +82,7 @@ function renderPicker() {
     sel.appendChild(opt);
   }
   if (previous && list.some(r => r.action_id === previous)) sel.value = previous;
+  else if (urlReceipt && list.some(r => r.action_id === urlReceipt)) sel.value = urlReceipt;
   pickAuto();
 }
 
@@ -103,6 +111,35 @@ $('#receipt-select').onchange = () => {
 };
 
 $('#verify-btn').onclick = () => verifyCurrent(true);
+
+$('#copy-report').onclick = async () => {
+  if (!current) { toast('Select a receipt first', 'err'); return; }
+  if (!lastResult || lastResult.id !== current.action_id) await verifyCurrent(false);
+  const res = lastResult || {};
+  const verdict = (ok) => ok === null || ok === undefined ? 'not checked' : (ok ? 'PASS' : 'FAIL');
+  let report;
+  try {
+    report = [
+      'Pacioli receipt verification',
+      'receipt    : ' + current.action_id,
+      'action     : ' + current.action + ' · ' + current.status + ' · ' + merchantName(current.site),
+      'checked at : ' + (res.at || new Date().toISOString()),
+      'method     : canonical JSON + ECDSA P-256, WebCrypto, in this browser',
+      'origin     : ' + location.origin,
+      '',
+      'agent_sig  : ' + verdict(res.agentOk),
+      'site_sig   : ' + verdict(res.siteOk),
+      'bank_sig   : ' + (res.hasSettlement ? verdict(res.bankOk) : 'no settlement on this receipt'),
+      '',
+      'agent_claim (canonical): ' + canon(current.agent_claim),
+      'site_claim  (canonical): ' + canon(current.site_claim),
+    ].join('\n');
+  } catch (e) {
+    report = 'Pacioli verification report\nreceipt: ' + current.action_id + '\nclaim could not be re-serialized';
+  }
+  const ok = await copyText(report);
+  toast(ok ? 'Verification report copied — plain text, no server needed' : 'Copy failed', ok ? 'ok' : 'err');
+};
 
 $('#verify-all-btn').onclick = async () => {
   const note = $('#verify-all-note');

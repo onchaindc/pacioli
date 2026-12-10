@@ -5,6 +5,7 @@ document.querySelectorAll('.js-base').forEach(el => { el.textContent = BASE; });
 
 let pgState = null;
 let currentEp = 'buy';
+let lastRaw = '';
 
 async function loadForPresets() {
   pgState = await loadState();
@@ -42,6 +43,8 @@ function setEndpoint(ep, resetText = true) {
   $('#pg-meta').textContent = 'ready';
   $('#pg-meta').className = 'pg-meta';
   $('#pg-warning').hidden = ep !== 'reset';
+  const last = $('#pg-last');
+  if (last) last.hidden = !(ep === 'refund' || ep === 'cancel');
 }
 
 function curlFor(ep, bodyText) {
@@ -75,6 +78,7 @@ async function sendRequest() {
     });
     const ms = Math.round(performance.now() - started);
     const text = await res.text();
+    lastRaw = text;
     let data;
     try { data = JSON.parse(text); } catch (e) { data = text; }
     $('#pg-response').innerHTML = typeof data === 'object' ? jsonHtml(data) : esc(String(data));
@@ -100,6 +104,20 @@ async function sendRequest() {
 
 $('#pg-endpoint').onchange = () => setEndpoint($('#pg-endpoint').value);
 $('#pg-send').onclick = sendRequest;
+$('#pg-copy').onclick = async () => {
+  if (!lastRaw) { toast('Send a request first — then copy the exact response', 'err'); return; }
+  const ok = await copyText(lastRaw);
+  toast(ok ? 'Raw response copied' : 'Copy failed', ok ? 'ok' : 'err');
+};
+$('#pg-last').onclick = () => {
+  const s = pgState;
+  const latest = s && [...s.receipts].reverse().find(r => r.action === 'order' && r.status === 'reconciled');
+  if (!latest) { toast('No reconciled order yet — place one on the demo page', 'err'); return; }
+  const body = { action_id: latest.action_id };
+  $('#pg-body').value = JSON.stringify(body, null, 2);
+  $('#pg-body').focus();
+  toast('Newest reconciled order: ' + latest.action_id, 'ok');
+};
 $('#pg-curl').onclick = async () => {
   const text = curlFor(currentEp, currentEp === 'state' ? '' : $('#pg-body').value);
   const ok = await copyText(text);

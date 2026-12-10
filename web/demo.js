@@ -96,7 +96,12 @@ function renderSteps() {
   stepsHash = hash;
 
   const wrap = $('#tour-steps');
-  wrap.innerHTML = '';
+  const doneCount = dones.filter(Boolean).length;
+  wrap.innerHTML =
+    '<div class="tour-progress' + (doneCount === STEPS.length ? ' complete' : '') + '" role="group" aria-label="Tour progress">' +
+      '<div class="tp-head"><span>Tour progress</span><b>' + doneCount + ' / ' + STEPS.length + '</b></div>' +
+      '<div class="tp-track"><i style="width:' + Math.round(doneCount / STEPS.length * 100) + '%"></i></div>' +
+    '</div>';
   STEPS.forEach((st, i) => {
     const isDone = dones[i];
     const isActive = i === activeIdx;
@@ -110,7 +115,23 @@ function renderSteps() {
       (isActive ? '<button class="btn btn-primary btn-sm" data-step="' + i + '">Do this step</button>' : '');
     wrap.appendChild(card);
   });
-  wrap.querySelectorAll('button[data-step]').forEach(b => { b.onclick = () => STEPS[+b.dataset.step].run(); });
+  wrap.querySelectorAll('button[data-step]').forEach(b => {
+    b.onclick = async () => {
+      if (b.disabled) return;
+      const label = b.textContent;
+      b.disabled = true;
+      b.textContent = 'Working…';
+      try { await STEPS[+b.dataset.step].run(); }
+      finally {
+        if (b.isConnected) { b.disabled = false; b.textContent = label; }
+        // on a phone the feed sits below the rail — bring the new receipt into view
+        if (matchMedia('(max-width: 1080px)').matches) {
+          const feed = $('#feed-body');
+          if (feed) feed.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    };
+  });
   if (activeIdx === -1 && !wrap.querySelector('.tour-complete')) {
     const done = document.createElement('div');
     done.className = 'step-card tour-complete';
@@ -137,9 +158,16 @@ async function buy(body) {
   return out;
 }
 
-$('#buy').onclick = () => buy({ site: $('#site').value, item: $('#item').value, qty: +$('#qty').value });
+async function guarded(btn, fn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try { await fn(); }
+  finally { btn.disabled = false; }
+}
 
-$('#irrev').onclick = async () => {
+$('#buy').onclick = () => guarded($('#buy'), () => buy({ site: $('#site').value, item: $('#item').value, qty: +$('#qty').value }));
+
+$('#irrev').onclick = () => guarded($('#irrev'), async () => {
   const out = await api('buy', { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value, irreversible: true });
   if (out.refusal) {
     pendingOrder = { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value };
@@ -151,7 +179,7 @@ $('#irrev').onclick = async () => {
     toast(out.error, 'err');
   }
   await refresh();
-};
+});
 
 function startInstantFlow() {
   $('#site').value = 'honest';
@@ -210,6 +238,12 @@ async function refresh() {
   renderReceiptsInto('#feed-body', state, false);
   renderSteps();
   setText('#feed-count', state.receipts.length + (state.receipts.length === 1 ? ' receipt' : ' receipts'));
+  const flip = $('#flip');
+  if (flip) {
+    flip.textContent = state.flipped ? 'Turn Cobalt honest' : 'Turn Cobalt dishonest';
+    flip.className = 'btn ' + (state.flipped ? 'btn-outline' : 'btn-outline-danger');
+    flip.title = state.flipped ? 'Cobalt is acting dishonestly right now' : 'Cobalt is acting honestly right now';
+  }
 }
 
 startPolling(refresh, 2500);

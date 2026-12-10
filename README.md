@@ -225,13 +225,20 @@ the published keys, in your tab. Nothing on the site asks you to trust the serve
    signature locally in the browser, blacklists a merchant the moment its story contradicts
    the observed facts, and files a mission report.
 
-The guided demo (`/demo.html`) walks all five beats with a live receipt feed. Every
-receipt opens as evidence: click a row to inspect both claims, both raw signatures, any
-compensation pair, the bank-settled amount, the exact disagreement, and a live WebCrypto
-re-check in your tab. Receipt links are shareable (`?receipt=act_0001`). The ledger adds
-status/merchant filters and search; the API page includes a real request playground.
-`⌘K` / `Ctrl+K` opens a command palette anywhere. The interface ships in dark and light
-themes (toggle in the header, follows your system preference, persisted).
+The guided demo (`/demo.html`) walks all five beats with a live receipt feed. Every receipt
+opens as evidence: click a row to inspect both claims, both raw signatures, any compensation
+pair, the bank-settled amount, the exact disagreement, and a live WebCrypto re-check in your
+tab. Move between receipts with `←` / `→` while the drawer is open, and copy a shareable link
+(`?receipt=act_0001`, or `verify.html?receipt=…` for the full verifier) or a plain-text
+verification report.
+
+The ledger page adds status/merchant filters and search, and keeps the active view in the URL
+(`ledger.html?status=disputed`) so a filtered ledger is a link you can send. On the home page
+the four live numbers are doors into those views. The API playground can reuse the newest
+order id and copy the exact response. `⌘K` (or `Ctrl+K`) opens a command palette that also
+finds receipts by id; `/` focuses ledger search; `?` shows every shortcut. The interface
+ships in dark and light themes (toggle in the header, follows your system preference,
+persisted) and stays plain HTML, CSS and WebCrypto on the client.
 
 ## API
 

@@ -438,11 +438,74 @@
         "bank_sig": "97f9a66edc5f54eb85012b640df45719a42ae826fac0ea786b308ef4281d1f37e59e0ff15e78b3a83a78a47a4cbc763a17b4f5901b4ce6211d12219bdf6b11f3"
       },
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0009-119c",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-10T22:22:40.805Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 1,
+        "price": 9
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0009-119c",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T22:22:40.805Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 9,
+          "payment_tx": "0x7ff5e2d899ad50633c7247e234486b57f40ce300a99ebada55fc53c2f514a844"
+        }
+      },
+      "agent_sig": "6f88da175dad9de8ee8659258cca56923670dc624e6751b7020a7f7868d9cf275ae9e3ef12990c8f1a8bc5a5c4df393458da86a52a0c1163220881b014667a72",
+      "site_claim": {
+        "action_id": "act_0009-119c",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T22:22:40.156Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "bf5fb87493103114ebf61d9f636de66749fd6a60c9d2e3e8576a5d7987542e39d2297b7bc25ffe3cbbf2c165c3a3dec163e459d5dc0dd8e60798f211b9437fef",
+      "payment": {
+        "rail": "x402",
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "asset": "USDC",
+        "amount": null,
+        "tx": "0x7ff5e2d899ad50633c7247e234486b57f40ce300a99ebada55fc53c2f514a844",
+        "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
+      },
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 8,
-  "wallet": 34,
+  "seq": 9,
+  "wallet": 25,
   "credits": {
     "act_0006-1720:refund": 24
   }

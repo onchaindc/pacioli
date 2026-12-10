@@ -1035,11 +1035,74 @@
           "site": 9
         }
       ]
+    },
+    {
+      "action_id": "act_0019-cc6d",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-10T23:15:47.455Z",
+      "action": "order",
+      "params": {
+        "item": "monitor-stand",
+        "qty": 1,
+        "price": 24
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0019-cc6d",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T23:15:47.455Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 24,
+          "payment_tx": "0xbeec13f3b925233673cea52c49b2b78dbb8676fefe827f859b622e034ce00f94"
+        }
+      },
+      "agent_sig": "00f28109779dfd19b74e5aef4d1b5d95e31d69285db8f1745534ef4da7dd1a3caa2aa2c9e1d50aeb50ee2453667aaf3619e97a7c40b21792b54b504b60d11724",
+      "site_claim": {
+        "action_id": "act_0019-cc6d",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T23:15:47.127Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "bdb45e3d6fbb2e08d7b8a466993579485c6e68b69a487d0a26d7ab091a16d1e350fbb4909fe306a24d2a44a3cb68b097f2205257dd8cbdc6a8fe5efb9c092d29",
+      "payment": {
+        "rail": "x402",
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "asset": "USDC",
+        "amount": null,
+        "tx": "0xbeec13f3b925233673cea52c49b2b78dbb8676fefe827f859b622e034ce00f94",
+        "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
+      },
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 18,
-  "wallet": 19932,
+  "seq": 19,
+  "wallet": 19908,
   "credits": {
     "act_0006-1720:refund": 24,
     "act_0009-119c:refund": 9

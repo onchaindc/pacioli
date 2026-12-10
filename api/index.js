@@ -47,6 +47,19 @@ const X402_FACILITATOR = process.env.X402_FACILITATOR || 'https://x402.org/facil
 const X402_PRICE = process.env.X402_PRICE || '$0.01';
 const X402_ENABLED = Boolean(DURABLE) && /^0x[0-9a-fA-F]{40}$/.test(X402_PAY_TO);
 
+// ---------- on-chain top-up rail ----------
+// The fiat-free way to fund the wallet: send USDC to the merchant wallet on
+// Base Sepolia, post the tx hash, and the ledger verifies the transfer itself
+// against the chain. The caller never gets to claim an amount — the ledger
+// reads eth_getTransactionReceipt, sums the USDC actually received by
+// X402_PAY_TO, dedupes by tx hash and credits the wallet. Open by design:
+// crediting the demo wallet requires a real on-chain transfer, so there is
+// nothing to forge — works from anywhere, no processor account needed.
+const TOPUP_ASSET = '0x036CbD53842c5426634e7929541eC2318f3dCF7e'; // USDC on eip155:84532
+const TOPUP_RPC = process.env.TOPUP_RPC || 'https://sepolia.base.org';
+const TOPUP_RATE = 1000; // credits per 1 USDC — 0.01 USDC ≈ one 9-credit order
+const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
 // ---------- operator gate ----------
 // /api/reset clears the public ledger for EVERYONE, so it requires an operator
 // credential whenever one is configured: PACIOLI_OPERATOR_KEY, or the deployment
@@ -648,6 +661,72 @@ function verifySettlement(settlement) {
   );
 }
 
+// ---------- on-chain top-up: the wallet funded directly on the chain ----------
+async function topupVerify(req, body) {
+  const raw = typeof body.tx === 'string' ? body.tx.trim() : '';
+  if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) {
+    return { error: 'expected { tx: "0x…" } — the hash of a transaction that sent USDC to ' + X402_PAY_TO + ' on ' + X402_NETWORK };
+  }
+  const idents = identities();
+  const rpc = async (method, params) => {
+    const r = await fetch(TOPUP_RPC, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });
+    const j = await r.json();
+    if (j.error) throw new Error(String(j.error.message || j.error));
+    return j.result;
+  };
+  let mined, meta;
+  try {
+    mined = await rpc('eth_getTransactionReceipt', [raw]);
+    meta = await rpc('eth_getTransactionByHash', [raw]);
+  } catch (e) {
+    return { error: 'chain read failed: ' + String((e && e.message) || e) };
+  }
+  if (!mined) return { error: 'tx not mined on ' + X402_NETWORK + ' yet — nothing to credit (' + raw.slice(0, 14) + '…)' };
+  if (mined.status !== '0x1') return { error: 'tx reverted on-chain — the ledger does not credit failed transfers' };
+  // trust the chain, not the caller: sum the USDC actually received by the merchant wallet
+  let units = 0;
+  for (const log of mined.logs) {
+    if ((log.address || '').toLowerCase() === TOPUP_ASSET.toLowerCase() &&
+        log.topics[0] === TRANSFER_TOPIC &&
+        '0x' + (log.topics[2] || '').slice(26) === X402_PAY_TO.toLowerCase()) {
+      units += Number(BigInt(log.data));
+    }
+  }
+  if (!units) {
+    return { error: 'no USDC transfer to ' + X402_PAY_TO + ' in this tx — the top-up rail only credits USDC sent to the merchant wallet' };
+  }
+  const credits = Math.floor((units / 1e6) * TOPUP_RATE);
+  if (credits < 1) return { error: 'transfer of ' + (units / 1e6) + ' USDC rounds down to 0 credits (rate ' + TOPUP_RATE + '/USDC) — send a little more' };
+  const evidence = {
+    rail: 'onchain-topup', network: X402_NETWORK, asset: 'USDC', amount: units, rate: TOPUP_RATE,
+    tx: raw.toLowerCase(), payer: meta && meta.from ? String(meta.from).toLowerCase() : null,
+    verified_by: 'eth_getTransactionReceipt @ ' + TOPUP_RPC,
+  };
+  const out = await withLedger((st) => {
+    if (st.receipts.some(r => (r.payment && r.payment.tx === evidence.tx) || (r.topup && r.topup.tx === evidence.tx))) {
+      return { error: 'tx ' + evidence.tx.slice(0, 14) + '… is already journaled — no double credit' };
+    }
+    st.seq += 1;
+    const action_id = newActionId(st.seq);
+    st.wallet += credits;
+    const claim = {
+      action_id, agent_id: AGENT_ID, action: 'topup', timestamp: now(),
+      params: { tx: evidence.tx, credits },
+      observed: { wallet_credited: credits, usdc_received: units, payment_tx: evidence.tx },
+    };
+    st.receipts.push({
+      action_id, site: 'operator', agent_id: AGENT_ID, timestamp: claim.timestamp, action: 'topup',
+      params: { amount: credits }, agent_claim: claim, agent_sig: signClaim(idents.agent, claim),
+      topup: evidence, status: 'reconciled',
+    });
+    return { receipt: st.receipts[st.receipts.length - 1], wallet: st.wallet };
+  }, 'receipt: on-chain top-up +' + credits + ' credits (' + (units / 1e6) + ' USDC) ' + evidence.tx.slice(0, 14) + '…');
+  if (out.out && out.out.error) return out.out;
+  if (!out.out || !out.out.receipt) return { error: 'top-up journaling failed' };
+  return Object.assign(out.out, { rev: out.rev });
+}
+
 // ---------- the buyer agent (protocol role, reached as /api/buy etc.) ----------
 // The agent never trusts the merchant's story: it verifies the merchant's
 // signature against the published key, sanity-checks the quote against the
@@ -951,6 +1030,14 @@ async function manifest() {
       protected_endpoints: ['POST /api/merchant/honest/order', 'POST /api/merchant/villain/order'],
       flow: 'POST without payment → 402 + PAYMENT-REQUIRED → sign with any x402 v2 client → retry with the PAYMENT header → settled on-chain; the settlement tx hash returns in PAYMENT-RESPONSE and is bound into the double-signed receipt',
     },
+    topup: {
+      rail: 'onchain-topup',
+      network: X402_NETWORK,
+      asset: 'USDC',
+      pay_to: X402_PAY_TO,
+      rate: TOPUP_RATE + ' credits per USDC',
+      flow: 'send USDC to pay_to on ' + X402_NETWORK + ' → POST /api/topup { tx } → the ledger reads the tx receipt from the chain, sums the USDC received by pay_to, dedupes by tx hash and credits the wallet — no processor, no account, no operator key',
+    },
     endpoints: {
       state: 'GET /api/state (GET /api/state/fresh forces a consistent read)',
       buy: 'POST /api/buy { site, item, qty, irreversible?, confirm? } — agent orchestration: calls the merchant over HTTP, verifies its signature, signs its own claim, journals the pair',
@@ -1042,6 +1129,7 @@ const routes = {
   'merchant-refund': { method: 'POST', fn: (b, req, ctx) => merchantRefund(req, ctx.merchantId, b) },
   'merchant-cancel': { method: 'POST', fn: (b, req, ctx) => merchantCancel(req, ctx.merchantId, b) },
   'bank-credit': { method: 'POST', fn: (b) => bankCredit(b) },
+  topup: { method: 'POST', fn: (b, req) => topupVerify(req, b) },
 };
 
 module.exports = async (req, res) => {
@@ -1056,7 +1144,7 @@ module.exports = async (req, res) => {
   const ctx = { merchantId: null, fresh: false };
   if (p === 'manifest') route = 'manifest';
   else if (p === 'state' || p === 'state/fresh') { route = 'state'; ctx.fresh = p === 'state/fresh'; }
-  else if (p === 'buy' || p === 'refund' || p === 'cancel' || p === 'flip' || p === 'reset') route = p;
+  else if (p === 'buy' || p === 'refund' || p === 'cancel' || p === 'flip' || p === 'reset' || p === 'topup') route = p;
   else if (seg[0] === 'merchant') {
     ctx.merchantId = seg[1] || qp.get('merchant') || null;
     if (ctx.merchantId !== 'honest' && ctx.merchantId !== 'villain') route = 'merchant-bad';

@@ -165,6 +165,7 @@ async function loadState() {
   window.__pstate = s;
   renderBanner(s);
   renderLedgerMeta(s);
+  wireTopupButton();
   return s;
 }
 
@@ -223,11 +224,19 @@ function claimBits(r) {
       site: 'refunded ' + money(s.responded && s.responded.wallet_credited) + (r.settlement ? ' · settled' : ' · not settled'),
     };
   }
+  if (r.action === 'topup') {
+    const t = r.topup || {};
+    return {
+      agent: 'verified ' + esc(String((t.amount || 0) / 1e6)) + ' USDC received on-chain',
+      site: 'credited ' + money(r.params.amount) + ' · rate ' + esc(String(t.rate || 1000)) + '/USDC',
+    };
+  }
   return { agent: 'credited ' + money(a.observed && a.observed.wallet_credited), site: 'credited ' + money(s.responded && s.responded.wallet_credited) };
 }
 
 function itemText(r) {
   if (r.action === 'order') return esc(ITEMS[r.params.item] || r.params.item) + ' × ' + r.params.qty;
+  if (r.action === 'topup') return 'on-chain top-up';
   return 'refund of ' + esc(r.params.order);
 }
 function amountText(r) { return money(r.action === 'order' ? r.params.price : r.params.amount); }
@@ -247,12 +256,18 @@ function paymentBadge(r) {
     '<a href="' + esc(basescanUrl(r.payment)) + '" target="_blank" rel="noopener">tx ↗</a></span>';
 }
 
+function topupBadge(r) {
+  if (!r.topup || !r.topup.tx) return '';
+  return '<span class="comp-note good pay-note">on-chain top-up · ' + esc(String((r.topup.amount || 0) / 1e6)) + ' USDC verified · ' +
+    '<a href="' + esc(basescanUrl(r.topup)) + '" target="_blank" rel="noopener">tx ↗</a></span>';
+}
+
 const hasCompensationFor = (state, id) =>
   state.receipts.some(x => (x.action === 'refund' || x.action === 'cancel') && x.params && x.params.order === id);
 
 function receiptRowHtml(r, state, withActions) {
   const bits = claimBits(r);
-  const pay = paymentBadge(r);
+  const pay = paymentBadge(r) + topupBadge(r);
   const diff = r.status === 'disputed' && r.dispute && r.dispute[0]
     ? '<span class="bad">' + esc(fieldLabel(r.dispute[0].field)) + ': agent ' + esc(JSON.stringify(r.dispute[0].agent)) + ' / site ' + esc(JSON.stringify(r.dispute[0].site)) + '</span>'
     : '';
@@ -273,7 +288,9 @@ function receiptRowHtml(r, state, withActions) {
   }
   return (
     '<div class="rrow-id">' + esc(r.action_id) + '<small>' + esc(r.action) + '</small></div>' +
-    '<div class="rrow-party">' + esc(merchantName(r.site)) + '<small>' + (r.site === 'honest' ? 'baseline merchant' : 'hosted merchant') + '</small></div>' +
+    '<div class="rrow-party">' + (r.action === 'topup'
+      ? 'operator wallet<small>external payer · on-chain</small>'
+      : esc(merchantName(r.site)) + '<small>' + (r.site === 'honest' ? 'baseline merchant' : 'hosted merchant') + '</small>') + '</div>' +
     '<div class="rrow-item">' + itemText(r) + '<small>' + amountText(r) + ' · ' + timeAgo(r.timestamp) + '</small></div>' +
     '<div class="rrow-claims"><span>agent · ' + esc(bits.agent) + '</span><span>site&nbsp; · ' + esc(bits.site) + '</span>' + diff + comp + pay + '</div>' +
     '<div class="rrow-status">' + statusPill(r) + '</div>' +
@@ -314,7 +331,7 @@ function renderReceiptsInto(sel, state, withActions) {
     row.dataset.json = json;
     row.dataset.status = r.status;
     row.dataset.site = r.site;
-    row.dataset.text = (r.action_id + ' ' + merchantName(r.site) + ' ' + (ITEMS[r.params.item] || '') + ' ' + r.action + ' ' + r.status).toLowerCase();
+    row.dataset.text = (r.action_id + ' ' + (r.action === 'topup' ? 'operator' : merchantName(r.site)) + ' ' + (ITEMS[r.params.item] || '') + ' ' + r.action + ' ' + r.status).toLowerCase();
     cursor = row;
   }
   list.querySelectorAll('[data-rid]').forEach(row => { if (!alive.has(row.dataset.rid)) row.remove(); });
@@ -353,6 +370,80 @@ async function receiptAction(act, id) {
     document.dispatchEvent(new CustomEvent('pacioli:refresh'));
   }
   return out;
+}
+
+// top-up receipts: no merchant counterparty — the evidence is the chain itself
+function openTopupDrawer(r, state) {
+  const t = r.topup || {};
+  const keyAgent = state.keys.agent.public_key;
+  $('#drawer-body').innerHTML =
+    '<div class="d-hero"><div><div class="d-amount">' + amountText(r) + '</div>' +
+      '<div class="d-desc">on-chain top-up · ' + esc(timeAgo(r.timestamp)) + '</div></div>' +
+      '<span class="status ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span></div>' +
+    '<div class="d-section"><div class="d-label">on-chain evidence <span class="line"></span></div>' +
+      '<div class="settlement-box"><div class="settle-head"><span class="settle-title">USDC · ' + esc(t.network || '') + '</span>' +
+      '<span class="check" style="color:var(--mint)">verified by rpc</span></div>' +
+      '<div class="settle-row"><span>payer</span><b class="mono">' + esc(t.payer || '—') + '</b></div>' +
+      '<div class="settle-row"><span>received</span><b>' + esc(String((t.amount || 0) / 1e6)) + ' USDC</b></div>' +
+      '<div class="settle-row"><span>rate</span><b>' + esc(String(t.rate || 1000)) + ' credits / USDC</b></div>' +
+      '<div class="settle-row"><span>tx</span><b><a class="tx-link" href="' + esc(basescanUrl(t)) + '" target="_blank" rel="noopener">view on basescan ↗</a></b></div>' +
+      '</div></div>' +
+    '<div class="d-section"><div class="d-label">ledger signature <span class="line"></span></div><div class="sig-block">' +
+      '<div class="sig-line"><span class="k">agent_sig</span><code>' + esc(r.agent_sig) + '</code>' +
+      '<span class="check" id="chk-topup" style="margin-left:auto;font:500 9px var(--font-mono)">checking…</span>' +
+      '<button class="copy" data-copy="' + esc(r.agent_sig) + '">copy</button></div>' +
+    '</div></div>' +
+    '<div class="d-section"><div class="d-label">how this receipt was built <span class="line"></span></div>' +
+      '<p class="note">The payer posted only a tx hash. The ledger read <span class="mono">eth_getTransactionReceipt</span> for ' +
+      esc((t.tx || '').slice(0, 18)) + '…, filtered the USDC Transfer logs addressed to the merchant wallet, re-summed the value and credited ' +
+      esc(String(t.rate || 1000)) + ' credits per USDC. The amount was never claimed by the caller — and the same tx can never be journaled twice.</p></div>' +
+    '<div class="d-section"><div class="d-label">offline verification <span class="line"></span></div>' +
+      '<p class="note">The ledger signature on the credited amount is re-checked in this tab with WebCrypto. No trust in the server is required.</p></div>' +
+    '<div class="drawer-actions">' +
+      '<button class="btn btn-ghost btn-sm" data-dact="copy">Copy receipt JSON</button>' +
+      '<button class="btn btn-ghost btn-sm" data-dact="link">Copy link</button></div>';
+  drawer.querySelectorAll('[data-dact]').forEach(b => {
+    b.onclick = async () => {
+      if (b.dataset.dact === 'copy') {
+        const ok = await copyText(JSON.stringify(r, null, 2));
+        toast(ok ? 'Receipt JSON copied' : 'Copy failed — select the text manually', ok ? 'ok' : 'err');
+        return;
+      }
+      if (b.dataset.dact === 'link') {
+        const u = new URL(location.href);
+        u.searchParams.set('receipt', r.action_id);
+        const ok = await copyText(u.href);
+        toast(ok ? 'Shareable receipt link copied' : 'Copy failed', ok ? 'ok' : 'err');
+      }
+    };
+  });
+  verifySig(keyAgent, r.agent_claim, r.agent_sig).then(ok => {
+    const el = $('#chk-topup');
+    if (el) { el.classList.toggle('bad', !ok); el.textContent = ok ? '✓ verified' : '✕ invalid'; }
+  });
+}
+
+// ---------- on-chain top-up button (wallet card on ledger.html) ----------
+async function wireTopupButton() {
+  const btn = $('#btn-topup');
+  if (!btn || btn.dataset.wired) return;
+  btn.dataset.wired = '1';
+  const m = await api('manifest');
+  const payTo = (m && m.payment && m.payment.pay_to) || null;
+  const net = (m && m.payment && m.payment.network) || 'Base Sepolia';
+  btn.onclick = async () => {
+    const tx = prompt('Send USDC (' + net + ') to the merchant wallet' + (payTo ? ' ' + payTo : '') +
+      ', then paste the tx hash here:', '');
+    if (!tx) return;
+    btn.disabled = true;
+    const out = await api('topup', { tx: tx.trim() });
+    btn.disabled = false;
+    if (out.error) { toast(out.error, 'err'); return; }
+    toast('+' + out.receipt.params.amount + ' credits — verified on-chain (' +
+      String((out.receipt.topup.amount || 0) / 1e6) + ' USDC)', 'ok');
+    const s = await loadState();
+    if (s) { renderBanner(s); document.dispatchEvent(new CustomEvent('pacioli:refresh')); }
+  };
 }
 
 function renderKeysInto(sel, state) {
@@ -479,6 +570,7 @@ async function openReceipt(id, state) {
     '<span>·</span><span class="mono" style="font-size:10px;color:var(--faint)">' + esc(r.reversibility) + '</span>';
 
   const bits = claimBits(r);
+  if (r.action === 'topup') return openTopupDrawer(r, state);
   const keyAgent = state.keys.agent.public_key;
   const keySite = state.keys[r.site].public_key;
   const keyBank = state.keys.bank ? state.keys.bank.public_key : null;

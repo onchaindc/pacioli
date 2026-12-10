@@ -169,8 +169,10 @@ later receives — before spending anything.
 
 ## Architecture
 
-One zero-dependency serverless function (`api/index.js`) serves the API, the merchants,
-the bank, and the manifest; `web/` is seven static pages on one shared design system.
+One serverless function (`api/index.js`) serves the API, the merchants, the bank, and the
+manifest. The merchant order endpoints are paid API calls — USDC on Base, HTTP-native via
+the x402 v2 protocol, settled on-chain with the settlement tx hash bound into the
+double-signed receipt; `web/` is seven static pages on one shared design system.
 
 ```
 web/ (static)                 api/index.js (one function)            GitHub (journal branch)
@@ -314,21 +316,26 @@ A settlement verifies with the bank's published key; when there is no settlement
 
 | Variable | Effect |
 | --- | --- |
-| `GITHUB_TOKEN` | Activates the durable journal (Contents: read & write on this repo only). Keys derive from it via HKDF; without it the app runs on ephemeral per-instance state and says so honestly in every snapshot |
+| `GITHUB_TOKEN` | Activates the durable journal (Contents: read & write on this repo only). Keys derive from it via HKDF; without it the app runs on ephemeral per-instance state |
 | `PACIOLI_OPERATOR_KEY` | Optional dedicated operator credential for `/api/reset`; falls back to the deployment secret when unset |
 | `PACIOLI_REPO` / `PACIOLI_BRANCH` | Journal location (defaults `onchaindc/pacioli`, branch `journal`) |
 | `PACIOLI_ORIGIN` | Origin for the internal agent → merchant → bank HTTP hops behind tunnels/proxies |
+| `X402_PAY_TO` | Receiving address for x402 order payments (default: the operator wallet) |
+| `X402_NETWORK` | CAIP-2 network — `eip155:84532` Base Sepolia (default), `eip155:8453` Base mainnet |
+| `X402_FACILITATOR` | x402 facilitator URL (default `https://x402.org/facilitator`, which serves Base Sepolia) |
+| `X402_PRICE` | Per-order price (default `$0.01`) |
 
 Deployment is pinned by config, not by dashboard luck: `vercel.json` sets
-`framework: null`, `outputDirectory: web`, a zero-install command and a real build gate
-(`node scripts/build-check.js`) — syntax, asset presence, the pinned route table, and a
-copy guard that fails the deploy if simulation language ever enters shipped code. Every
-push to `main` redeploys; pushes to `journal` and `ledger` never deploy.
+`framework: null`, `outputDirectory: web`, an npm install step and a real build gate
+(`node scripts/build-check.js`) — syntax, asset presence, the pinned route table, the
+payment-rail dependencies, and a copy guard that fails the deploy if simulation language
+ever enters shipped code. Every push to `main` redeploys; pushes to `journal` and `ledger`
+never deploy.
 
 ## Run it locally
 
 ```bash
-node server.js          # http://localhost:3000 — no dependencies to install
+node server.js          # http://localhost:3000 — npm install first (payment-rail deps)
 ```
 
 If you reach the dev server through a tunnel or proxy, set `PACIOLI_ORIGIN` to an origin
@@ -338,7 +345,7 @@ the server itself can reach, so the agent → merchant → bank HTTP hops resolv
 
 ```bash
 node smoke.js                        # against localhost:3000
-PACIOLI_OPERATOR_KEY=<key> node smoke.js https://pacioli-rosy.vercel.app
+PACIOLI_OPERATOR_KEY=<key> node smoke.js https://pacioli-ledger.vercel.app
 ```
 
 The suite opens with an operator reset; on a gated deployment, export the key first (it
@@ -352,7 +359,7 @@ re-verification of every claim, compensation pair and bank settlement, and the c
 ## Repository layout
 
 ```
-api/index.js    the entire protocol — one zero-dependency serverless function
+api/index.js    the entire protocol + the x402 payment rail — one serverless function
 server.js       local dev server (same handler, same routes, same manifest route)
 web/            seven static pages, one design system (dark + light), receipt-evidence
                 drawer, command palette, in-browser WebCrypto verifier

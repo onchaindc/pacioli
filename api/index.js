@@ -1,9 +1,9 @@
 // ============================================================
 //  Pacioli — double-entry receipts for software agents
-//  One zero-dependency serverless function, four signing
-//  identities, one real networked flow:
+//  One serverless function, four signing identities, one real networked flow:
 //
 //    buyer agent  --HTTP-->  merchant endpoint  --HTTP-->  bank
+//    (the merchant order hop is PAID: USDC on Base via x402)
 //
 //  · The agent and each merchant hold INDEPENDENT ECDSA P-256
 //    keys. The agent calls the merchant over real HTTP, verifies
@@ -28,6 +28,24 @@ const GH_REPO = process.env.PACIOLI_REPO || 'onchaindc/pacioli';
 const GH_BRANCH = process.env.PACIOLI_BRANCH || 'journal';
 const GH_TOKEN = process.env.GITHUB_TOKEN || '';
 const DURABLE = Boolean(GH_TOKEN);
+
+// ---------- x402 payment rail (real USDC on Base, HTTP-native) ----------
+// Merchant order endpoints are PAID API calls: unsigned request → 402 with
+// PAYMENT-REQUIRED instructions → the caller signs an EIP-3009 USDC payment →
+// the facilitator verifies it → the merchant fulfills → the facilitator
+// settles on-chain, and the settlement tx hash is bound into the double-signed
+// receipt (re-checkable on basescan by anyone). X402_PAY_TO receives the
+// funds; X402_NETWORK is CAIP-2 — 'eip155:84532' Base Sepolia (default) or
+// 'eip155:8453' Base mainnet (mainnet also needs X402_FACILITATOR pointed at
+// a facilitator that supports it). The buyer agent's EVM key is derived from
+// the deployment secret via HKDF, like every protocol identity — never stored.
+// Without a deployment secret (local dev) the rail is disabled and the same
+// protocol runs on the internal ledger alone.
+const X402_PAY_TO = (process.env.X402_PAY_TO || '0xe00ecb51e1ba79731e78d443a90e3ad200107c4b');
+const X402_NETWORK = process.env.X402_NETWORK || 'eip155:84532';
+const X402_FACILITATOR = process.env.X402_FACILITATOR || 'https://x402.org/facilitator';
+const X402_PRICE = process.env.X402_PRICE || '$0.01';
+const X402_ENABLED = Boolean(DURABLE) && /^0x[0-9a-fA-F]{40}$/.test(X402_PAY_TO);
 
 // ---------- operator gate ----------
 // /api/reset clears the public ledger for EVERYONE, so it requires an operator
@@ -304,6 +322,162 @@ async function postRoute(req, path, body) {
   return out;
 }
 
+// ---------- x402: the paywall (server side) and the paying agent (client side) ----------
+// Server: a merchant order endpoint answers 402 with PAYMENT-REQUIRED until a
+// payment header arrives; the facilitator verifies it, the handler runs, and
+// settlement happens only after the merchant actually fulfilled the order.
+// Client: the buyer agent wraps fetch with an x402 client backed by its
+// HKDF-derived EVM key, so its real HTTP merchant calls pay the toll exactly
+// like any third-party agent is required to.
+let _buyer = null, _paywall = null, _paywallReady = null, _payFetch = null;
+function buyerAccount() {
+  if (!_buyer) {
+    const { privateKeyToAccount } = require('viem/accounts');
+    const bytes = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(GH_TOKEN, 'utf8'),
+      Buffer.from('pacioli-keys-v1'), Buffer.from('evm-buyer-v1'), 32));
+    _buyer = privateKeyToAccount('0x' + bytes.toString('hex'));
+  }
+  return _buyer;
+}
+function buyerAddress() { return buyerAccount().address; }
+function paywall() {
+  if (!X402_ENABLED) return null;
+  if (!_paywall) {
+    const { HTTPFacilitatorClient, x402ResourceServer, x402HTTPResourceServer } = require('@x402/core/server');
+    const { ExactEvmScheme } = require('@x402/evm/exact/server');
+    const orderRoute = () => ({
+      accepts: [{
+        scheme: 'exact',
+        price: X402_PRICE,
+        network: X402_NETWORK,
+        payTo: X402_PAY_TO,
+        description: 'Pacioli merchant order — paid USDC settlement, double-signed receipt',
+      }],
+      description: 'Pacioli merchant order — the merchant fulfills and returns its own signed claim',
+      mimeType: 'application/json',
+      unpaidResponseBody: () => ({
+        contentType: 'application/json',
+        body: {
+          error: 'payment required',
+          rail: 'x402', network: X402_NETWORK, asset: 'USDC', price: X402_PRICE, pay_to: X402_PAY_TO,
+          how: 'read the PAYMENT-REQUIRED header, sign the payment with any x402 v2 client, retry with the PAYMENT header; settlement returns in PAYMENT-RESPONSE',
+        },
+      }),
+    });
+    _paywall = new x402HTTPResourceServer(
+      new x402ResourceServer(new HTTPFacilitatorClient({ url: X402_FACILITATOR }))
+        .register(X402_NETWORK, new ExactEvmScheme()),
+      { 'POST /api/merchant/honest/order': orderRoute(), 'POST /api/merchant/villain/order': orderRoute() },
+    );
+  }
+  return _paywall;
+}
+// initialize() fetches the facilitator's supported kinds; the first paid request
+// awaits it (cached promise — a failure resets it so the next request retries).
+function paywallReady() {
+  const pw = paywall();
+  if (!pw) return null;
+  if (!_paywallReady) {
+    _paywallReady = pw.initialize().then(() => pw, (e) => { _paywallReady = null; throw e; });
+  }
+  return _paywallReady;
+}
+function payingFetch() {
+  if (!X402_ENABLED) return null;
+  if (!_payFetch) {
+    const { createPublicClient, http } = require('viem');
+    const { baseSepolia, base } = require('viem/chains');
+    const { toClientEvmSigner } = require('@x402/evm');
+    const { ExactEvmScheme } = require('@x402/evm/exact/client');
+    const { x402Client, wrapFetchWithPayment } = require('@x402/fetch');
+    const chain = X402_NETWORK === 'eip155:8453' ? base : baseSepolia;
+    const signer = toClientEvmSigner(buyerAccount(), createPublicClient({ chain, transport: http() }));
+    _payFetch = wrapFetchWithPayment(globalThis.fetch,
+      new x402Client().register(X402_NETWORK, new ExactEvmScheme(signer)));
+  }
+  return _payFetch;
+}
+function paymentEvidence(settle) {
+  if (!settle || !settle.success) return null;
+  return {
+    rail: 'x402', scheme: 'exact', network: settle.network || X402_NETWORK, asset: 'USDC',
+    amount: settle.amount || null, tx: settle.transaction || null, payer: settle.payer || null,
+  };
+}
+// The buyer agent's merchant call. With the rail live this is a PAID HTTP call:
+// unsigned request → 402 → signed USDC payment → retry → settled response with
+// PAYMENT-RESPONSE evidence. Without the rail (local dev) it is the same plain
+// call as before.
+async function paidMerchantCall(req, site, payload) {
+  const pf = payingFetch();
+  if (!pf) return { out: await postRoute(req, '/api/merchant/' + site + '/order', payload), payment: null };
+  const res = await pf(originOf(req) + '/api/merchant/' + site + '/order', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  let out = null;
+  try { out = await res.json(); } catch (e) { out = null; }
+  if (!res.ok) throw new Error((out && out.error) || ('paid merchant call failed: HTTP ' + res.status));
+  let settle = null;
+  const pr = res.headers.get('payment-response');
+  if (pr) { try { settle = JSON.parse(Buffer.from(pr, 'base64').toString('utf8')); } catch (e) { settle = null; } }
+  return { out, payment: paymentEvidence(settle) };
+}
+// Paid-route plumbing: 402 → verify → handler → settle (settle only after the
+// merchant actually fulfilled, so a failed order never charges the caller).
+function adapterFor(req, p) {
+  return {
+    getHeader: (n) => {
+      const v = req.headers[String(n).toLowerCase()];
+      return Array.isArray(v) ? v[0] : v;
+    },
+    getMethod: () => 'POST',
+    getPath: () => '/api/' + p,
+    getUrl: () => req.url,
+    getAcceptHeader: () => String(req.headers.accept || ''),
+    getUserAgent: () => String(req.headers['user-agent'] || ''),
+    getQueryParams: () => Object.fromEntries(new URL(req.url, 'http://pacioli.local').searchParams),
+  };
+}
+async function paidOrder(req, res, body, ctx) {
+  let pw = null;
+  try { pw = await paywallReady(); }
+  catch (e) { return json(res, 503, { error: 'payment rail error: ' + String((e && e.message) || e) }); }
+  if (!pw) return json(res, 200, await merchantOrder(req, ctx.merchantId, body));
+  const p = routeInfo(req).p;
+  const adapter = adapterFor(req, p);
+  const httpCtx = { adapter, path: '/api/' + p, method: 'POST' };
+  let result;
+  try { result = await pw.processHTTPRequest(httpCtx); }
+  catch (e) { return json(res, 503, { error: 'payment rail error: ' + String((e && e.message) || e) }); }
+  if (result.type === 'payment-error') {
+    const r = result.response;
+    for (const [k, v] of Object.entries(r.headers || {})) res.setHeader(k, v);
+    if (r.isHtml) {
+      res.statusCode = r.status;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return res.end(String(r.body));
+    }
+    return json(res, r.status, r.body === undefined ? { error: 'payment required' } : r.body);
+  }
+  if (result.type === 'no-payment-required') return json(res, 200, await merchantOrder(req, ctx.merchantId, body));
+  const out = await merchantOrder(req, ctx.merchantId, body);
+  if (out && out.error === undefined) {
+    try {
+      const settle = await pw.processSettlement(result.paymentPayload, result.paymentRequirements,
+        result.declaredExtensions, { request: httpCtx });
+      if (settle && settle.success) {
+        for (const [k, v] of Object.entries(settle.headers || {})) res.setHeader(k, v);
+        out.payment = paymentEvidence(settle);
+      } else {
+        out.payment_error = (settle && settle.errorReason) || 'settlement failed';
+      }
+    } catch (e) { out.payment_error = String((e && e.message) || e); }
+  }
+  return json(res, 200, out);
+}
+
 // ---------- merchant service (each merchant is a real HTTP endpoint) ----------
 // The merchant fulfills the order and returns its OWN signed claim. An honest
 // merchant tells the truth and actually instructs the bank to settle refunds. A
@@ -506,10 +680,17 @@ async function agentBuy(req, body) {
   }
 
   const action_id = newActionId(st0.seq);
-  // 1 — real HTTP call to the merchant endpoint
-  const m = await postRoute(req, '/api/merchant/' + site + '/order', {
-    action_id, item: body.item, qty, reversibility, agent_id: AGENT_ID,
-  });
+  // 1 — real HTTP call to the merchant endpoint; with the rail live the call is
+  // PAID via x402 (402 → signed USDC payment → settled response)
+  let m, payment = null;
+  try {
+    ({ out: m, payment } = await paidMerchantCall(req, site, {
+      action_id, item: body.item, qty, reversibility, agent_id: AGENT_ID,
+    }));
+  } catch (e) {
+    return { error: 'merchant order call failed: ' + String((e && e.message) || e) +
+      (X402_ENABLED ? ' — funds error? the buyer wallet ' + buyerAddress() + ' needs USDC on ' + X402_NETWORK : '') };
+  }
   if (m.error) return { error: m.error };
   // 2 — sanity-check the quote against the published catalog before signing anything
   if (!m.result || m.result.order_confirmed !== true) return { error: 'merchant did not confirm the order — nothing signed' };
@@ -523,11 +704,13 @@ async function agentBuy(req, body) {
   if (m.site_claim.action_id !== action_id) {
     return { error: 'merchant receipt does not reference this transaction — agent refused to journal' };
   }
-  // 4 — the agent signs what it OBSERVED (the response it actually received)
+  // 4 — the agent signs what it OBSERVED (the response it actually received,
+  // including the on-chain settlement of its own payment)
   const agent_claim = {
     action_id, site_id: idents[site].id, agent_id: AGENT_ID, action: 'order', timestamp: now(),
     params: { item: body.item, qty, price, reversibility },
-    observed: { order_confirmed: true, delivered_qty: m.result.delivered_qty, wallet_debited: price },
+    observed: { order_confirmed: true, delivered_qty: m.result.delivered_qty, wallet_debited: price,
+      ...(payment && payment.tx ? { payment_tx: payment.tx } : {}) },
   };
   const receipt = {
     action_id, site, site_id: idents[site].id, agent_id: AGENT_ID,
@@ -536,6 +719,7 @@ async function agentBuy(req, body) {
     agent_claim, agent_sig: signClaim(idents.agent, agent_claim),
     site_claim: m.site_claim, site_sig: m.site_sig,
   };
+  if (payment) receipt.payment = payment;
   // 5 — journal: the ledger re-verifies BOTH signatures, reconciles, settles the debit
   const out = await withLedger((st) => {
     if (!verifyClaim(keyHex(idents.agent), receipt.agent_claim, receipt.agent_sig) ||
@@ -755,6 +939,18 @@ async function manifest() {
       rule: 'credits move only against merchant-signed instructions; the bank returns a bank-signed settlement receipt',
       verify_recipe: 'crypto.subtle.verify(ECDSA/SHA-256, bank_public_key, bank_sig, canon({ instruction, wallet, credited }))',
     },
+    payment: {
+      rail: 'x402',
+      version: 2,
+      enabled: X402_ENABLED,
+      network: X402_NETWORK,
+      asset: 'USDC',
+      price: X402_PRICE,
+      pay_to: X402_PAY_TO,
+      facilitator: X402_FACILITATOR,
+      protected_endpoints: ['POST /api/merchant/honest/order', 'POST /api/merchant/villain/order'],
+      flow: 'POST without payment → 402 + PAYMENT-REQUIRED → sign with any x402 v2 client → retry with the PAYMENT header → settled on-chain; the settlement tx hash returns in PAYMENT-RESPONSE and is bound into the double-signed receipt',
+    },
     endpoints: {
       state: 'GET /api/state (GET /api/state/fresh forces a consistent read)',
       buy: 'POST /api/buy { site, item, qty, irreversible?, confirm? } — agent orchestration: calls the merchant over HTTP, verifies its signature, signs its own claim, journals the pair',
@@ -762,7 +958,7 @@ async function manifest() {
       cancel: 'POST /api/cancel { action_id }',
       flip: 'POST /api/flip — operator switch: turns Cobalt Digital dishonest, live',
       reset: 'POST /api/reset — operator-gated: needs the operator key via the x-operator-key header or {"key"} body when PACIOLI_OPERATOR_KEY is configured',
-      merchants: 'POST /api/merchant/{honest|villain}/{order|refund|cancel} — hosted merchant endpoints, each answering with its own signed claim',
+      merchants: 'POST /api/merchant/{honest|villain}/{order|refund|cancel} — hosted merchant endpoints, each answering with its own signed claim; order endpoints are x402-gated when the payment rail is enabled',
       bank: 'POST /api/bank/credit { instruction, merchant_sig } — settlement authority',
     },
     catalog: CATALOG,
@@ -873,6 +1069,7 @@ module.exports = async (req, res) => {
   if (!def) return json(res, 404, { error: 'unknown route', available: Object.keys(routes) });
   if (req.method !== def.method) return json(res, 405, { error: req.method + ' not allowed, use ' + def.method });
   const body = def.method === 'POST' ? await readBody(req) : {};
+  if (route === 'merchant-order') return paidOrder(req, res, body, ctx);
   if (route === 'reset' && !operatorOk(req, body)) {
     return json(res, 403, {
       ok: false,

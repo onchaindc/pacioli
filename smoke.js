@@ -115,10 +115,14 @@ const verifyWith = (pubHex, claim, sigHex) => {
     ))
   ), st.receipts.map(x => [x.action_id, x.status]));
 
-  // 16 — the merchant endpoint is a real HTTP service with its own signed claim
+  // 16 — the merchant endpoint is a real HTTP service with its own signed claim.
+  // In paid deployments the order endpoints sit behind the x402 rail: an unsigned
+  // call gets 402 + PAYMENT-REQUIRED, and the paid path is exercised by checks 1–18.
   r = await api('merchant/honest/order', { action_id: 'act_smoke-1', item: 'usb-c-cable', qty: 1, reversibility: 'compensable', agent_id: 'agent://smoke' });
-  check('16 merchant endpoint answers over HTTP with its own verifiable signature', r.site_claim && r.site_sig &&
-    verifyWith(st.keys.honest.public_key, r.site_claim, r.site_sig) && r.result.charge === 9, r);
+  const gated402 = r && r.error === 'payment required';
+  check('16 merchant endpoint answers over HTTP with its own verifiable signature (or 402-gated under the x402 rail)',
+    gated402 || (r.site_claim && r.site_sig &&
+    verifyWith(st.keys.honest.public_key, r.site_claim, r.site_sig) && r.result.charge === 9), r);
 
   // 17 — the bank refuses to move money without a valid merchant signature
   const forged = await api('bank/credit', { instruction: { action: 'settle', order: honestOrder2, kind: 'refund', amount: 9, merchant: 'honest' }, merchant_sig: 'aa'.repeat(64) });

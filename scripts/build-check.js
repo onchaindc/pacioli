@@ -2,7 +2,8 @@
 // Pacioli deploy gate — the build step Vercel runs on every deployment.
 // It is a REAL gate: syntax-checks the protocol, asserts the static assets and
 // the route table are coherent, and fails the deployment if anything is broken.
-// If this passes, the deployment is static web/ + one zero-dependency function.
+// If this passes, the deployment is static web/ + one serverless function with
+// the x402 payment rail wired for paid merchant orders.
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -45,10 +46,13 @@ try {
   console.log('      ' + e.message);
 }
 
-// 4 — package.json carries the same gate as its build script (belt & suspenders)
+// 4 — package.json carries the same gate as its build script, plus the payment-rail deps
 try {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   ok('package.json build script runs this gate', pkg.scripts && pkg.scripts.build === 'node scripts/build-check.js');
+  const d = pkg.dependencies || {};
+  ok('deps    x402 payment rail declared (@x402/core, @x402/evm, @x402/fetch, viem)',
+    Boolean(d['@x402/core'] && d['@x402/evm'] && d['@x402/fetch'] && d.viem));
 } catch (e) {
   ok('package.json parses', false);
 }
@@ -61,5 +65,5 @@ ok('copy    no simulation language in shipped code', !/simulat/i.test(shipped));
 
 console.log(failed
   ? 'DEPLOY GATE: ' + failed + ' check(s) failed — fix before shipping'
-  : 'DEPLOY GATE: all checks passed — static web/ + one zero-dependency function');
+  : 'DEPLOY GATE: all checks passed — static web/ + one serverless function + x402 payment rail');
 process.exit(failed ? 1 : 0);

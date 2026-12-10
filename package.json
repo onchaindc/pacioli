@@ -1,8 +1,8 @@
 {
   "name": "pacioli",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "Double-entry bookkeeping for the agentic web — double-signed receipts, live reconciliation, public dispute flags, reversibility classes, bank-settled refunds.",
+  "description": "Double-entry bookkeeping for the agentic web — double-signed receipts, live reconciliation, public dispute flags, reversibility classes, bank-settled refunds, x402 USDC payments on Base.",
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
@@ -11,5 +11,11 @@
   },
   "engines": {
     "node": ">=18"
+  },
+  "dependencies": {
+    "@x402/core": "^2.34.0",
+    "@x402/evm": "^2.34.0",
+    "@x402/fetch": "^2.34.0",
+    "viem": "^2.58.11"
   }
 }

@@ -232,11 +232,27 @@ function itemText(r) {
 }
 function amountText(r) { return money(r.action === 'order' ? r.params.price : r.params.amount); }
 
+// x402 payment evidence — the real USDC settlement behind an order receipt
+function usdcAmount(p) {
+  const a = Number(p && p.amount);
+  return Number.isFinite(a) && a > 0 ? String(a / 1e6) : '0.01';
+}
+function basescanUrl(p) {
+  const base = (p && p.network === 'eip155:8453') ? 'https://basescan.org' : 'https://sepolia.basescan.org';
+  return base + '/tx/' + (p ? p.tx : '');
+}
+function paymentBadge(r) {
+  if (!r.payment || !r.payment.tx) return '';
+  return '<span class="comp-note good pay-note">x402 · ' + esc(usdcAmount(r.payment)) + ' USDC settled on-chain · ' +
+    '<a href="' + esc(basescanUrl(r.payment)) + '" target="_blank" rel="noopener">tx ↗</a></span>';
+}
+
 const hasCompensationFor = (state, id) =>
   state.receipts.some(x => (x.action === 'refund' || x.action === 'cancel') && x.params && x.params.order === id);
 
 function receiptRowHtml(r, state, withActions) {
   const bits = claimBits(r);
+  const pay = paymentBadge(r);
   const diff = r.status === 'disputed' && r.dispute && r.dispute[0]
     ? '<span class="bad">' + esc(fieldLabel(r.dispute[0].field)) + ': agent ' + esc(JSON.stringify(r.dispute[0].agent)) + ' / site ' + esc(JSON.stringify(r.dispute[0].site)) + '</span>'
     : '';
@@ -259,7 +275,7 @@ function receiptRowHtml(r, state, withActions) {
     '<div class="rrow-id">' + esc(r.action_id) + '<small>' + esc(r.action) + '</small></div>' +
     '<div class="rrow-party">' + esc(merchantName(r.site)) + '<small>' + (r.site === 'honest' ? 'baseline merchant' : 'hosted merchant') + '</small></div>' +
     '<div class="rrow-item">' + itemText(r) + '<small>' + amountText(r) + ' · ' + timeAgo(r.timestamp) + '</small></div>' +
-    '<div class="rrow-claims"><span>agent · ' + esc(bits.agent) + '</span><span>site&nbsp; · ' + esc(bits.site) + '</span>' + diff + comp + '</div>' +
+    '<div class="rrow-claims"><span>agent · ' + esc(bits.agent) + '</span><span>site&nbsp; · ' + esc(bits.site) + '</span>' + diff + comp + pay + '</div>' +
     '<div class="rrow-status">' + statusPill(r) + '</div>' +
     (withActions ? '<div class="rrow-actions">' + actions + '</div>' : '<span class="rrow-open">›</span>')
   );
@@ -498,6 +514,13 @@ async function openReceipt(id, state) {
       '<div class="sig-line"><span class="k">site_sig</span><code>' + esc(r.compensation.site_sig) + '</code><span class="check" id="chk-comp-site" style="margin-left:auto;font:500 9px var(--font-mono);color:var(--faint)">checking…</span></div>' +
       '</div></div>' : '') +
     settlementHtml(settlement) +
+    (r.payment && r.payment.tx ? '<div class="d-section"><div class="d-label">on-chain settlement <span class="line"></span></div>' +
+      '<div class="settlement-box"><div class="settle-head"><span class="settle-title">x402 · USDC · ' + esc(r.payment.network || '') + '</span>' +
+      '<span class="check" style="color:var(--mint)">settled</span></div>' +
+      '<div class="settle-row"><span>buyer (payer)</span><b class="mono">' + esc(r.payment.payer || '—') + '</b></div>' +
+      '<div class="settle-row"><span>amount</span><b>' + esc(usdcAmount(r.payment)) + ' USDC</b></div>' +
+      '<div class="settle-row"><span>tx</span><b><a class="tx-link" href="' + esc(basescanUrl(r.payment)) + '" target="_blank" rel="noopener">view on basescan ↗</a></b></div>' +
+      '</div></div>' : '') +
     '<div class="d-section"><div class="d-label">offline verification <span class="line"></span></div>' +
       '<p class="note">Every signature the ledger carries — both claims, any compensation pair and any bank settlement — is re-checked in this tab with WebCrypto. No trust in the server is required.</p></div>' +
     '<div class="drawer-actions">' + actions + '</div>';

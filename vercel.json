@@ -1,8 +1,9 @@
 {
   "framework": null,
   "outputDirectory": "web",
-  "installCommand": "echo 'pacioli: zero dependencies to install'",
+  "installCommand": "npm install",
   "buildCommand": "node scripts/build-check.js",
+  "functions": { "api/index.js": { "maxDuration": 60 } },
   "git": { "deploymentEnabled": { "ledger": false, "journal": false } },
   "rewrites": [
     { "source": "/.well-known/pacioli.json", "destination": "/api/index?path=manifest" },

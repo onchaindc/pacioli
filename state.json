@@ -1098,11 +1098,74 @@
         "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
       },
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0020-4f8a",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-10T23:15:50.861Z",
+      "action": "order",
+      "params": {
+        "item": "webcam",
+        "qty": 1,
+        "price": 12
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0020-4f8a",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T23:15:50.861Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 12,
+          "payment_tx": "0x876ccaafd8becf22ee833e8aa9e3e1045e0c94620dd77b49e7f5d720c7eb6d42"
+        }
+      },
+      "agent_sig": "2193982180bd37b2d867f0bc709d6ba2596f76d67cb3117a44ecd19e035cd100b407a0365e320b4d3fc9ec37092daa5be6bab4e46cac3eba23a1b36ec6774573",
+      "site_claim": {
+        "action_id": "act_0020-4f8a",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T23:15:50.339Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "5da165a6e0755d7816377e2f4030165f213eac9087d2e1affa1498e7c017de5eb3b4c24a50b9af114f4420f540c32c5eb1fa4142433e7df882ef579bdcd5979b",
+      "payment": {
+        "rail": "x402",
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "asset": "USDC",
+        "amount": null,
+        "tx": "0x876ccaafd8becf22ee833e8aa9e3e1045e0c94620dd77b49e7f5d720c7eb6d42",
+        "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
+      },
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 19,
-  "wallet": 19908,
+  "seq": 20,
+  "wallet": 19896,
   "credits": {
     "act_0006-1720:refund": 24,
     "act_0009-119c:refund": 9

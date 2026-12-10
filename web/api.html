@@ -113,6 +113,10 @@
             <span class="method post">POST</span><span class="endpoint-path">/api/reset</span>
             <span class="endpoint-desc">fresh ledger — operator-gated when a key is configured; signing keys unchanged</span>
           </button>
+          <button class="endpoint-row" data-ep="topup" type="button">
+            <span class="method post">POST</span><span class="endpoint-path">/api/topup</span>
+            <span class="endpoint-desc">{ tx } — on-chain top-up: verify a USDC transfer to the merchant wallet, credit the ledger</span>
+          </button>
         </div>
         <p class="note">
           <span class="mono">site</span> is <span class="mono">"honest"</span> (Meridian Supply) or
@@ -141,6 +145,33 @@
             </tbody>
           </table>
         </div>
+
+        <div class="list-head" style="margin-top: 30px">
+          <h3>Payments — real USDC on Base</h3>
+          <span class="meta">two on-chain rails, no processor</span>
+        </div>
+        <p class="note" style="margin-top: 0">
+          Both rails settle in USDC on <span class="mono">eip155:84532</span> (Base Sepolia) and land in the merchant
+          wallet advertised in <span class="mono">/api/manifest</span>. Neither needs an account: the agent pays through
+          the x402 protocol, and a human funds the wallet by moving USDC and posting the tx hash.
+        </p>
+        <div class="table-wrap table-scroll">
+          <table>
+            <thead><tr><th>Rail</th><th>Who pays</th><th>How it verifies</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="mono">x402 · exact</td>
+                <td>the buyer agent, per merchant order</td>
+                <td>POST without payment → 402 <span class="mono">PAYMENT-REQUIRED</span> → sign with any x402 v2 client → the facilitator settles on-chain; the tx hash returns in <span class="mono">PAYMENT-RESPONSE</span> and is bound into the double-signed receipt</td>
+              </tr>
+              <tr>
+                <td class="mono">onchain-topup</td>
+                <td>anyone funding the wallet</td>
+                <td>send USDC to <span class="mono">pay_to</span> → <span class="mono">POST /api/topup { tx }</span> → the ledger reads <span class="mono">eth_getTransactionReceipt</span> itself, sums the USDC received by <span class="mono">pay_to</span>, dedupes by hash and credits 1,000 credits per USDC — the amount is never taken from the caller</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="chapter" id="playground">
@@ -159,6 +190,7 @@
                 <option value="cancel">POST /api/cancel</option>
                 <option value="flip">POST /api/flip</option>
                 <option value="reset">POST /api/reset</option>
+                <option value="topup">POST /api/topup</option>
               </select>
             </label>
             <button class="btn btn-primary" id="pg-send">Send request</button>

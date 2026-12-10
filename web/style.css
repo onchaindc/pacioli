@@ -234,19 +234,14 @@ section { scroll-margin-top: 86px; }
 .site-nav a {
   position: relative; display: inline-flex; align-items: center; gap: 7px;
   font-size: 13.5px; font-weight: 500; color: var(--muted);
-  padding: 7px 12px; border-radius: 9px; transition: color .15s, background .15s;
+  padding: 7px 13px; border-radius: 99px; transition: color .15s, background .15s, box-shadow .15s;
 }
 .site-nav a:hover { color: var(--ink); background: var(--hover); }
 .nav-ico { width: 15px; height: 15px; display: block; opacity: .68; flex: none; transition: opacity .15s, color .15s; }
 .nav-ico svg { width: 100%; height: 100%; display: block; }
 .site-nav a:hover .nav-ico, .site-nav a.active .nav-ico { opacity: 1; }
 .site-nav a.active .nav-ico { color: var(--mint); }
-.site-nav a.active { color: var(--ink); }
-.site-nav a.active::after {
-  content: ""; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px;
-  border-radius: 50%; background: var(--mint); transform: translateX(-50%);
-  box-shadow: 0 0 10px var(--mint);
-}
+.site-nav a.active { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .header-actions { margin-left: auto; display: flex; align-items: center; gap: 9px; }
 .kbd-btn {
   display: inline-flex; align-items: center; gap: 5px; cursor: pointer;

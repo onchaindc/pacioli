@@ -21,6 +21,7 @@ function presetBody(ep) {
     case 'cancel': return { action_id: id };
     case 'flip': return {};
     case 'reset': return {};
+    case 'topup': return { tx: '0x0b8645b1fd6db9852feb9f2a92d64b106e20b95b7d0459db92469d7dfe52d593' };
     default: return null;
   }
 }

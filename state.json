@@ -911,11 +911,81 @@
         "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
       },
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0017-df8b",
+      "site": "villain",
+      "site_id": "site://cobalt-digital",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-10T23:15:31.415Z",
+      "action": "order",
+      "params": {
+        "item": "usb-c-cable",
+        "qty": 1,
+        "price": 9
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0017-df8b",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T23:15:31.415Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 0,
+          "wallet_debited": 9,
+          "payment_tx": "0x46722ec4cbb0aec92a587fb9f01decbd30526f675c4bb19132c8e7286c88f85b"
+        }
+      },
+      "agent_sig": "3ab1f104ae7bf1d189d4a8d45e45ed4e7668580aa52457fb59ec0944803f1fea2848692710a779f6d2b92472b2733eaab606f655897ae6eadc0ac24900d0cf85",
+      "site_claim": {
+        "action_id": "act_0017-df8b",
+        "site_id": "site://cobalt-digital",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-10T23:15:30.855Z",
+        "params": {
+          "item": "usb-c-cable",
+          "qty": 1,
+          "price": 9,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "26b9d280090ce9dc59c759a6ca092fc6d01c31982e371834cefa30b899310982bb8950094d8784f79daea8170233520b29db1c976583312235654fb9f76185c8",
+      "payment": {
+        "rail": "x402",
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "asset": "USDC",
+        "amount": null,
+        "tx": "0x46722ec4cbb0aec92a587fb9f01decbd30526f675c4bb19132c8e7286c88f85b",
+        "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
+      },
+      "status": "disputed",
+      "dispute": [
+        {
+          "field": "delivered_qty",
+          "agent": 0,
+          "site": 1
+        }
+      ]
     }
   ],
   "flipped": true,
-  "seq": 16,
-  "wallet": 19941,
+  "seq": 17,
+  "wallet": 19932,
   "credits": {
     "act_0006-1720:refund": 24,
     "act_0009-119c:refund": 9

@@ -501,11 +501,48 @@
         "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
       },
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0011-8338",
+      "site": "operator",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-10T22:43:47.111Z",
+      "action": "topup",
+      "params": {
+        "amount": 20000
+      },
+      "agent_claim": {
+        "action_id": "act_0011-8338",
+        "agent_id": "agent://atlas-buyer",
+        "action": "topup",
+        "timestamp": "2026-12-10T22:43:47.111Z",
+        "params": {
+          "tx": "0x0b8645b1fd6db9852feb9f2a92d64b106e20b95b7d0459db92469d7dfe52d593",
+          "credits": 20000
+        },
+        "observed": {
+          "wallet_credited": 20000,
+          "usdc_received": 20000000,
+          "payment_tx": "0x0b8645b1fd6db9852feb9f2a92d64b106e20b95b7d0459db92469d7dfe52d593"
+        }
+      },
+      "agent_sig": "0fd5778a1d9c574899ffceda24e0f5d74d1386085fd33eea086905623ce1b84085cbcf7bdf83e4e348cb60d2f614f6a141245dc30756bb5f5a5c3ebc13927192",
+      "topup": {
+        "rail": "onchain-topup",
+        "network": "eip155:84532",
+        "asset": "USDC",
+        "amount": 20000000,
+        "rate": 1000,
+        "tx": "0x0b8645b1fd6db9852feb9f2a92d64b106e20b95b7d0459db92469d7dfe52d593",
+        "payer": "0xfaec9cdc3ef75713b48f46057b98ba04885e3391",
+        "verified_by": "eth_getTransactionReceipt @ https://sepolia.base.org"
+      },
+      "status": "reconciled"
     }
   ],
   "flipped": true,
-  "seq": 9,
-  "wallet": 25,
+  "seq": 10,
+  "wallet": 20025,
   "credits": {
     "act_0006-1720:refund": 24
   }

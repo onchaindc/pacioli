@@ -1289,7 +1289,7 @@
       "status": "reconciled"
     }
   ],
-  "flipped": true,
+  "flipped": false,
   "seq": 22,
   "wallet": 19860,
   "credits": {

@@ -252,8 +252,8 @@ function claimBits(r) {
   if (r.action === 'topup') {
     const t = r.topup || {};
     return {
-      agent: 'verified ' + esc(String((t.amount || 0) / 1e6)) + ' USDC received on-chain',
-      site: 'credited ' + money(r.params.amount) + ' · rate ' + esc(String(t.rate || 1000)) + '/USDC',
+      agent: 'verified ' + String((t.amount || 0) / 1e6) + ' USDC received on-chain',
+      site: 'credited ' + money(r.params.amount) + ' · rate ' + String(t.rate || 1000) + '/USDC',
     };
   }
   return { agent: 'credited ' + money(a.observed && a.observed.wallet_credited), site: 'credited ' + money(s.responded && s.responded.wallet_credited) };
@@ -401,6 +401,7 @@ async function receiptAction(act, id) {
 function openTopupDrawer(r, state) {
   const t = r.topup || {};
   const keyAgent = state.keys.agent.public_key;
+  const drawer = $('#drawer');
   $('#drawer-body').innerHTML =
     '<div class="d-hero"><div><div class="d-amount">' + amountText(r) + '</div>' +
       '<div class="d-desc">on-chain top-up · ' + esc(timeAgo(r.timestamp)) + '</div></div>' +
@@ -423,10 +424,12 @@ function openTopupDrawer(r, state) {
       esc((t.tx || '').slice(0, 18)) + '…, filtered the USDC Transfer logs addressed to the merchant wallet, re-summed the value and credited ' +
       esc(String(t.rate || 1000)) + ' credits per USDC. The amount was never claimed by the caller — and the same tx can never be journaled twice.</p></div>' +
     '<div class="d-section"><div class="d-label">offline verification <span class="line"></span></div>' +
-      '<p class="note">The ledger signature on the credited amount is re-checked in this tab with WebCrypto. No trust in the server is required.</p></div>' +
-    '<div class="drawer-actions">' +
-      '<button class="btn btn-ghost btn-sm" data-dact="copy">Copy receipt JSON</button>' +
-      '<button class="btn btn-ghost btn-sm" data-dact="link">Copy link</button></div>';
+      '<p class="note">The ledger signature on the credited amount is re-checked in this tab with WebCrypto. No trust in the server is required.</p></div>';
+  const foot = $('#drawer-foot');
+  if (foot) foot.innerHTML = '<div class="drawer-actions">' +
+    '<button class="btn btn-ghost btn-sm" data-dact="copy">Copy receipt JSON</button>' +
+    '<button class="btn btn-ghost btn-sm" data-dact="link">Copy link</button></div>';
+  $('#drawer-body').scrollTop = 0;
   drawer.querySelectorAll('[data-dact]').forEach(b => {
     b.onclick = async () => {
       if (b.dataset.dact === 'copy') {

@@ -1350,11 +1350,64 @@
         "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
       },
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0024-4437",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-11T00:22:30.070Z",
+      "action": "order",
+      "params": {
+        "item": "webcam",
+        "qty": 1,
+        "price": 12
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0024-4437",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-11T00:22:30.070Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 12
+        }
+      },
+      "agent_sig": "6cfcfdbc94e6f7bd599f632f25dc3a6e042297ad6d0048a749309844b8967e23f4bb04e94bd00be8916b2a06183a0cfb83a7f5ceef9618788ff1e8c28fb3de48",
+      "site_claim": {
+        "action_id": "act_0024-4437",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-11T00:22:29.644Z",
+        "params": {
+          "item": "webcam",
+          "qty": 1,
+          "price": 12,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "b7693aa9d0d5a91c1f2fb354ebd0dd40f8d351dcff99ace7b6b41af17869877b16e560df21a7a4ff3ae7b5f93482da84e7b9ff34dcc030f87c1db4f6a309e527",
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 23,
-  "wallet": 19836,
+  "seq": 24,
+  "wallet": 19824,
   "credits": {
     "act_0006-1720:refund": 24,
     "act_0009-119c:refund": 9

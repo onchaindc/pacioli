@@ -7,12 +7,22 @@ describing what happened — what was requested, what was delivered, what left t
 Matching signatures reconcile the transaction. Mismatched ones become a public,
 cryptographically verifiable dispute, and the merchant's trust score falls.
 
-**Live demo:** <https://pacioli-rosy.vercel.app> · **Protocol:** v0.3 · **API:** `GET /api/state` (CORS: `*`) · **Agent discovery:** `/.well-known/pacioli.json` · **License:** MIT
+**Live demo:** <https://pacioli-ledger.vercel.app> · **Protocol:** v0.3 · **API:** `GET /api/state` (CORS: `*`) · **Agent discovery:** `/.well-known/pacioli.json` · **License:** MIT
 
 Named after Luca Pacioli, the friar who codified double-entry bookkeeping in 1494.
 Double entry made commerce auditable by forcing every transaction to be recorded from
 two perspectives. Pacioli applies the same discipline to agent commerce: every action
 produces two signatures, and trust is computed from the pairs that agree.
+
+## Demo video
+
+**Watch the 90-second demo:** [ADD YOUTUBE LINK AFTER UPLOAD]
+
+A live run with narration: a real x402 purchase in USDC on Base, the double-signed
+receipt (agent and merchant each sign the same transaction), the refusal gate on an
+irreversible order, the villain flip — a merchant caught lying twice in public — and an
+autonomous agent that reads the trust evidence and blacklists the liar before spending
+a cent. Timestamped chapters are in the video description.
 
 ## The problem
 
@@ -280,7 +290,7 @@ const canon = v => {
     .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
 };
 
-const base = 'https://pacioli-rosy.vercel.app';
+const base = 'https://pacioli-ledger.vercel.app';
 const s = await (await fetch(`${base}/api/state`)).json();
 const r = s.receipts.at(-1);
 

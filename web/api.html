@@ -47,7 +47,7 @@
     <p class="lede">
       A public HTTP ledger — CORS open to all origins, JSON in and out, no keys, no signup. Every
       interactive element on this site uses exactly these endpoints. Base URL:
-      <span class="mono js-base">https://pacioli-rosy.vercel.app</span>
+      <span class="mono js-base">https://pacioli-ledger.vercel.app</span>
     </p>
   </section>
 
@@ -240,24 +240,24 @@
         <h2><span class="chapter-num">04</span>Drive it with curl</h2>
         <div class="code">
           <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">read the ledger</span><button class="copy" data-curl="state">copy</button></div>
-          <pre>curl -s <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/state | jq <span class="s">'.scores, .keys, .receipts[-1].settlement'</span></pre>
+          <pre>curl -s <span class="js-base">https://pacioli-ledger.vercel.app</span>/api/state | jq <span class="s">'.scores, .keys, .receipts[-1].settlement'</span></pre>
         </div>
         <div class="code">
           <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">place a reversible order</span><button class="copy" data-curl="buy">copy</button></div>
           <pre><span class="c"># holds a 10-minute undo window</span>
-curl -s -X POST <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/buy \
+curl -s -X POST <span class="js-base">https://pacioli-ledger.vercel.app</span>/api/buy \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"site":"honest","item":"monitor-stand","qty":1}'</span></pre>
         </div>
         <div class="code">
           <div class="code-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span class="f">the human gate</span><button class="copy" data-curl="irreversible">copy</button></div>
           <pre><span class="c"># the agent refuses and returns the terms to confirm</span>
-curl -s -X POST <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/buy \
+curl -s -X POST <span class="js-base">https://pacioli-ledger.vercel.app</span>/api/buy \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"site":"honest","item":"webcam","qty":1,"irreversible":true}'</span>
 
 <span class="c"># a human accepts — only now does the agent sign a permanent receipt</span>
-curl -s -X POST <span class="js-base">https://pacioli-rosy.vercel.app</span>/api/buy \
+curl -s -X POST <span class="js-base">https://pacioli-ledger.vercel.app</span>/api/buy \
   -H <span class="s">'Content-Type: application/json'</span> \
   -d <span class="s">'{"site":"honest","item":"webcam","qty":1,"irreversible":true,"confirm":true}'</span></pre>
         </div>

@@ -47,6 +47,7 @@ const STEPS = [
     run: async () => {
       if (!state.flipped) {
         const out = await api('flip', {});
+        if (out.error) { toast(out.error, 'err'); return out; }
         toast(out.message, 'err');
       }
       return buy({ site: 'villain', item: 'usb-c-cable', qty: 1 });
@@ -68,9 +69,9 @@ const STEPS = [
         // settle Cobalt back to honest, place a fresh order, refund that one
         if (state.flipped) {
           const f = await api('flip', {});
+          if (f.error) { toast(f.error, 'err'); return; }
           toast('Cobalt is honest again — placing a fresh order to refund', 'ok');
           await refresh();
-          if (f.error) { toast(f.error, 'err'); return; }
         }
         const fresh = await buy({ site: 'villain', item: 'usb-c-cable', qty: 1 });
         if (!(fresh && fresh.receipt && fresh.receipt.status === 'reconciled')) {
@@ -167,13 +168,27 @@ async function guarded(btn, fn) {
 
 $('#buy').onclick = () => guarded($('#buy'), () => buy({ site: $('#site').value, item: $('#item').value, qty: +$('#qty').value }));
 
+function closeRefusal(restoreFocus) {
+  const overlay = $('#refusal-overlay');
+  if (!overlay) return;
+  overlay.hidden = true;
+  pendingOrder = null;
+  window.syncScrollLock && syncScrollLock();
+  const back = window.__refusalFocus;
+  window.__refusalFocus = null;
+  if (restoreFocus && back && back.focus && document.contains(back) && back.getClientRects().length) back.focus();
+}
+
 $('#irrev').onclick = () => guarded($('#irrev'), async () => {
   const out = await api('buy', { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value, irreversible: true });
   if (out.refusal) {
     pendingOrder = { site: $('#site').value, item: $('#item').value, qty: +$('#qty').value };
     $('#refusal-warning').textContent = out.warning;
     $('#refusal-preview').textContent = JSON.stringify(out.preview, null, 2);
+    // a mouse click does not always move focus to the button
+    window.__refusalFocus = document.activeElement === document.body ? $('#irrev') : document.activeElement;
     $('#refusal-overlay').hidden = false;
+    window.syncScrollLock && syncScrollLock();
     $('#refusal-proceed').focus();
   } else if (out.error) {
     toast(out.error, 'err');
@@ -189,45 +204,50 @@ function startInstantFlow() {
 }
 
 $('#refusal-cancel').onclick = () => {
-  $('#refusal-overlay').hidden = true;
-  pendingOrder = null;
+  closeRefusal(true);
   toast('Cancelled — no order was placed. The human gate held.', 'ok');
 };
 
 $('#refusal-proceed').onclick = async () => {
-  $('#refusal-overlay').hidden = true;
-  if (!pendingOrder) return;
-  const out = await api('buy', { ...pendingOrder, irreversible: true, confirm: true });
-  if (out.receipt) {
-    toast(out.receipt.action_id + ' signed — instant orders are permanent', 'ok');
-    window.PacioliMobile && PacioliMobile.stamp(out.receipt);
-  } else toast(out.error || 'error', 'err');
-  await refresh();
+  const btn = $('#refusal-proceed');
+  if (btn.disabled || !pendingOrder) return;
+  const order = { ...pendingOrder };
+  btn.disabled = true;
+  closeRefusal(true);
+  try {
+    const out = await api('buy', { ...order, irreversible: true, confirm: true });
+    if (out.receipt) {
+      toast(out.receipt.action_id + ' signed — instant orders are permanent', 'ok');
+      window.PacioliMobile && PacioliMobile.stamp(out.receipt);
+    } else toast(out.error || 'error', 'err');
+    await refresh();
+  } finally {
+    btn.disabled = false;
+  }
 };
 
-$('#flip').onclick = async () => {
+$('#flip').onclick = () => guarded($('#flip'), async () => {
   const out = await api('flip', {});
-  toast(out.message, out.flipped ? 'err' : 'ok');
+  if (out.error) { toast(out.error, 'err'); return; }
+  toast(out.message || (out.flipped ? 'Cobalt Digital is dishonest now' : 'Cobalt Digital is honest again'), out.flipped ? 'err' : 'ok');
   await refresh();
-};
+});
 
-$('#reset').onclick = async () => {
+$('#reset').onclick = () => guarded($('#reset'), async () => {
   if (!confirm('Reset the public ledger for everyone? Receipts and the operator switch are cleared; signing keys stay.')) return;
   const out = await api('reset', {});
   if (out && out.ok === false) {
     toast('Reset is operator-only on this deployment — the public ledger belongs to everyone. You don’t need it: every step below adapts to the current ledger state.', '');
     return;
   }
+  if (!out || out.error) { toast((out && out.error) || 'Could not reset the ledger', 'err'); return; }
   toast('Ledger reset — the tour starts fresh', 'ok');
   await refresh();
-};
+});
 
 // close the confirmation dialog with Escape — the gate still held
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('#refusal-overlay').hidden) {
-    $('#refusal-overlay').hidden = true;
-    pendingOrder = null;
-  }
+  if (e.key === 'Escape' && !$('#refusal-overlay').hidden) closeRefusal(true);
 });
 
 // ---------- live loop ----------

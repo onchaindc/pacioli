@@ -76,6 +76,17 @@ function toast(msg, cls) {
   t._h = setTimeout(() => { t.hidden = true; }, 5200);
 }
 
+// One scroll lock for every overlay. Opening the palette over a receipt, or the
+// shortcuts sheet over either, must not unlock the page behind the stack.
+function syncScrollLock() {
+  const open = ($('#drawer') && $('#drawer').classList.contains('open')) ||
+    ($('#palette-backdrop') && !$('#palette-backdrop').hidden) ||
+    ($('#help-overlay') && !$('#help-overlay').hidden) ||
+    ($('#refusal-overlay') && !$('#refusal-overlay').hidden);
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+window.syncScrollLock = syncScrollLock;
+
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
@@ -445,7 +456,9 @@ function openTopupDrawer(r, state) {
       }
     };
   });
+  const verifyToken = (window.__topupVerify = (window.__topupVerify || 0) + 1);
   verifySig(keyAgent, r.agent_claim, r.agent_sig).then(ok => {
+    if (window.__drawerId !== r.action_id || verifyToken !== window.__topupVerify) return;
     const el = $('#chk-topup');
     if (el) { el.classList.toggle('bad', !ok); el.textContent = ok ? '✓ verified' : '✕ invalid'; }
   });
@@ -549,14 +562,15 @@ function closeDrawer() {
   const drawer = $('#drawer');
   drawer.classList.remove('open');
   overlay.classList.remove('open');
-  document.body.style.overflow = '';
-  setTimeout(() => { overlay.hidden = true; }, 220);
+  syncScrollLock();
+  setTimeout(() => { if (!overlay.classList.contains('open')) overlay.hidden = true; }, 220);
   try {
     const u = new URL(location.href);
     u.searchParams.delete('receipt');
     history.replaceState(null, '', u.pathname + u.search + u.hash);
   } catch (e) { /* history unavailable */ }
-  if (window.__drawerFocus && window.__drawerFocus.focus) window.__drawerFocus.focus();
+  const back = window.__drawerFocus;
+  if (back && back.focus && document.contains(back) && back.getClientRects().length) back.focus();
 }
 
 function settlementHtml(settlement) {
@@ -595,16 +609,20 @@ async function openReceipt(id, state) {
   if (!wasOpen) {
     window.__drawerFocus = document.activeElement;
     overlay.hidden = false;
-    requestAnimationFrame(() => { overlay.classList.add('open'); drawer.classList.add('open'); });
+    requestAnimationFrame(() => {
+      if (window.__drawerId !== id) return;
+      overlay.classList.add('open'); drawer.classList.add('open');
+    });
     document.body.style.overflow = 'hidden';
     drawer.querySelector('.drawer-close').focus();
   }
 
+  const reversibility = r.reversibility || (r.action === 'topup' ? 'on-chain' : '—');
   $('#drawer-title').textContent = r.action_id;
   $('#drawer-sub').innerHTML =
     '<span class="status ' + r.status + '">' + esc(r.status.replace('_', ' ')) + '</span>' +
     '<span>' + esc(merchantName(r.site)) + '</span><span>·</span><span>' + esc(timeAgo(r.timestamp)) + '</span>' +
-    '<span>·</span><span class="mono" style="font-size:10px;color:var(--faint)">' + esc(r.reversibility) + '</span>';
+    '<span>·</span><span class="mono" style="font-size:10px;color:var(--faint)">' + esc(reversibility) + '</span>';
   const pos = $('#drawer-pos');
   if (pos) pos.textContent = 'receipt ' + (idx + 1) + ' of ' + order.length + ' · newest first';
   const prevBtn = $('#drawer-prev');
@@ -684,9 +702,11 @@ async function openReceipt(id, state) {
         return;
       }
       b.disabled = true;
-      await receiptAction(b.dataset.dact, r.action_id);
+      try { await receiptAction(b.dataset.dact, r.action_id); }
+      finally { if (b.isConnected) b.disabled = false; }
     };
   });
+  const verifyToken = (window.__drawerVerify = (window.__drawerVerify || 0) + 1);
   const [aOk, sOk, compA, compS, bankOk] = await Promise.all([
     verifySig(keyAgent, r.agent_claim, r.agent_sig),
     verifySig(keySite, r.site_claim, r.site_sig),
@@ -696,6 +716,7 @@ async function openReceipt(id, state) {
       ? verifySig(keyBank, { instruction: settlement.instruction, wallet: settlement.wallet, credited: settlement.credited }, settlement.bank_sig)
       : Promise.resolve(true),
   ]);
+  if (window.__drawerId !== r.action_id || verifyToken !== window.__drawerVerify) return;
   const setCheck = (id, ok, short) => {
     const el = $(id);
     if (!el) return;
@@ -802,9 +823,15 @@ function renderPalette(q) {
 }
 
 function openPalette() {
+  if (document.querySelector('#refusal-overlay:not([hidden])')) return;
+  if (paletteOpen) { $('#palette-input').focus(); return; }
+  const help = $('#help-overlay');
+  if (help && !help.hidden) closeHelp();
   const el = ensurePalette();
+  window.__paletteFocus = document.activeElement;
   el.hidden = false;
   paletteOpen = true;
+  syncScrollLock();
   const input = $('#palette-input');
   input.value = '';
   renderPalette('');
@@ -816,6 +843,10 @@ function closePalette() {
   if (!el) return;
   el.hidden = true;
   paletteOpen = false;
+  syncScrollLock();
+  const back = window.__paletteFocus;
+  window.__paletteFocus = null;
+  if (back && back.focus && document.contains(back) && back.getClientRects().length) back.focus();
 }
 
 async function runPaletteItem(it) {
@@ -827,6 +858,7 @@ async function runPaletteItem(it) {
   }
   if (it.action === 'flip') {
     const out = await api('flip', {});
+    if (out.error) { toast(out.error, 'err'); return; }
     toast(out.message || (out.flipped ? 'Cobalt Digital is dishonest now' : 'Cobalt Digital is honest again'), out.flipped ? 'err' : 'ok');
     await loadState();
     document.dispatchEvent(new CustomEvent('pacioli:refresh'));
@@ -845,6 +877,7 @@ async function runPaletteItem(it) {
       toast('Reset is operator-only on this deployment (it wipes the public ledger). You don’t need it — every page adapts to the current ledger state.', '');
       return;
     }
+    if (!out || out.error) { toast((out && out.error) || 'Could not reset the ledger', 'err'); return; }
     toast('Ledger reset — signing keys unchanged', 'ok');
     await loadState();
     document.dispatchEvent(new CustomEvent('pacioli:refresh'));
@@ -946,23 +979,34 @@ function initToc() {
 document.addEventListener('keydown', (e) => {
   const target = e.target && e.target.nodeType === 1 ? e.target : document.body;
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable;
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); paletteOpen ? closePalette() : openPalette(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault();
+    if (document.querySelector('#refusal-overlay:not([hidden])')) return;
+    if ($('#help-overlay') && !$('#help-overlay').hidden) closeHelp();
+    paletteOpen ? closePalette() : openPalette();
+    return;
+  }
   if (e.key === 'Escape') {
-    if ($('#help-overlay')) $('#help-overlay').hidden = true;
-    if (paletteOpen) closePalette();
-    else if ($('#drawer') && $('#drawer').classList.contains('open')) closeDrawer();
+    // the confirmation gate owns Escape while it is open
+    if (document.querySelector('#refusal-overlay:not([hidden])')) return;
+    // close only the topmost panel, never the page under it
+    if ($('#help-overlay') && !$('#help-overlay').hidden) { closeHelp(); return; }
+    if (paletteOpen) { closePalette(); return; }
+    if ($('#drawer') && $('#drawer').classList.contains('open')) closeDrawer();
     return;
   }
   if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (document.querySelector('#refusal-overlay:not([hidden])')) return;
   if (e.key === '?') { e.preventDefault(); openHelp(); return; }
   if (e.key === '/') {
+    if (paletteOpen || ($('#help-overlay') && !$('#help-overlay').hidden)) return;
     const search = $('#ledger-search');
     e.preventDefault();
     if (search) { search.focus(); search.select(); } else openPalette();
     return;
   }
   const drawer = $('#drawer');
-  if (drawer && drawer.classList.contains('open') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+  if (drawer && drawer.classList.contains('open') && !paletteOpen && !($('#help-overlay') && !$('#help-overlay').hidden) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault();
     const btn = e.key === 'ArrowLeft' ? $('#drawer-prev') : $('#drawer-next');
     if (btn && !btn.disabled) btn.click();
@@ -1103,9 +1147,15 @@ setTimeout(() => { if (!window.__pstate) loadState(); }, 350);
 
 // deep link: /ledger.html?receipt=act_0001 opens that receipt as evidence
 (function openSharedReceipt() {
+  // only the ledger turns ?receipt= into a drawer; verify.html uses the same
+  // parameter to preselect a receipt, and must stay visible.
   const id = new URLSearchParams(location.search).get('receipt');
-  if (!id) return;
-  setTimeout(async () => { const s = window.__pstate || await loadState(); if (s) openReceipt(id, s); }, 450);
+  if (!id || !document.querySelector('#receipts-body')) return;
+  setTimeout(async () => {
+    if (window.__drawerId) return;
+    const s = window.__pstate || await loadState();
+    if (s) openReceipt(id, s);
+  }, 450);
 })();
 
 // ---------- round two: small courtesies ----------
@@ -1115,7 +1165,20 @@ const isMacPlatform = () => /mac|iphone|ipad/i.test(
   (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''
 );
 
+function closeHelp() {
+  const overlay = $('#help-overlay');
+  if (!overlay) return;
+  overlay.hidden = true;
+  syncScrollLock();
+  const back = window.__helpFocus;
+  window.__helpFocus = null;
+  if (back && back.focus && document.contains(back) && back.getClientRects().length) back.focus();
+}
+
 function openHelp() {
+  if (document.querySelector('#refusal-overlay:not([hidden])')) return;
+  const palette = $('#palette-backdrop');
+  if (palette && !palette.hidden) closePalette();
   let overlay = $('#help-overlay');
   if (!overlay) {
     const mod = isMacPlatform() ? '⌘' : 'Ctrl';
@@ -1136,12 +1199,14 @@ function openHelp() {
         '</div>' +
         '<div class="modal-actions"><button class="btn btn-primary" type="button" data-help-close>Got it</button></div>' +
       '</div>';
-    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.hidden = true; });
-    overlay.querySelector('.drawer-close').onclick = () => { overlay.hidden = true; };
-    overlay.querySelector('[data-help-close]').onclick = () => { overlay.hidden = true; };
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) closeHelp(); });
+    overlay.querySelector('.drawer-close').onclick = closeHelp;
+    overlay.querySelector('[data-help-close]').onclick = closeHelp;
     document.body.appendChild(overlay);
   }
+  window.__helpFocus = document.activeElement;
   overlay.hidden = false;
+  syncScrollLock();
   const close = overlay.querySelector('[data-help-close]');
   if (close) close.focus();
 }
@@ -1209,10 +1274,13 @@ function trapTab(e, root) {
 }
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
-  const drawer = $('#drawer');
-  if (drawer && drawer.classList.contains('open')) { trapTab(e, drawer); return; }
+  // trap the topmost layer first: the confirmation gate, then help, palette, drawer
+  const refusal = $('#refusal-overlay');
+  if (refusal && !refusal.hidden) { trapTab(e, refusal); return; }
+  const help = $('#help-overlay');
+  if (help && !help.hidden) { trapTab(e, help); return; }
   const palette = $('#palette-backdrop');
   if (palette && !palette.hidden) { trapTab(e, palette); return; }
-  const help = $('#help-overlay');
-  if (help && !help.hidden) trapTab(e, help);
+  const drawer = $('#drawer');
+  if (drawer && drawer.classList.contains('open')) trapTab(e, drawer);
 });

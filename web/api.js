@@ -86,6 +86,11 @@ async function sendRequest() {
     $('#pg-meta').textContent = res.status + ' ' + (res.statusText || '') + ' · ' + ms + ' ms · ' + size;
     $('#pg-meta').className = 'pg-meta ' + (res.ok ? 'ok' : 'err');
     if (res.ok && method === 'POST') {
+      if (data && typeof data === 'object' && data.error) {
+        $('#pg-meta').className = 'pg-meta err';
+        toast(data.error, 'err');
+        return;
+      }
       toast('Request succeeded — the public ledger changed', 'ok');
       await loadState();
       document.dispatchEvent(new CustomEvent('pacioli:refresh'));

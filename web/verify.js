@@ -5,6 +5,7 @@ let state = null;
 let current = null;
 let currentSel = null;
 let lastResult = null;
+let verifySeq = 0;
 
 const urlReceipt = new URLSearchParams(location.search).get('receipt');
 
@@ -19,6 +20,7 @@ const resetBadges = () => {
     $(b).textContent = 'idle';
     $(b).className = 'badge badge-idle';
     if (li === '#res-tamper' || li === '#res-settlement') $(li).hidden = true;
+    if (li === '#res-site') $(li).hidden = false;
   }
   $('#settlement-box').hidden = true;
   $('#tamper-explain').hidden = true;
@@ -37,30 +39,50 @@ function renderSettlement() {
 }
 
 function renderClaims() {
+  const topup = current.action === 'topup';
   $('#agent-claim').innerHTML = jsonHtml(current.agent_claim);
-  $('#site-claim').innerHTML = jsonHtml(current.site_claim);
+  $('#site-claim').innerHTML = jsonHtml(topup ? current.topup : current.site_claim);
+  const title = $('#site-claim-title');
+  if (title) {
+    title.innerHTML = topup
+      ? '<span class="dot" style="background:var(--blue)"></span>on-chain evidence — what the chain proves'
+      : '<span class="dot" style="background:var(--blue)"></span>site_claim — what the merchant signed';
+  }
 }
 
 async function verifyCurrent(showToast) {
-  if (!current) return;
-  const settle = settlementOf(current);
+  if (!current) return false;
+  const target = current;
+  const seq = ++verifySeq;
+  const topup = target.action === 'topup';
+  const settle = settlementOf(target);
+  const siteKey = state.keys[target.site] && state.keys[target.site].public_key;
+  const bankKey = state.keys.bank && state.keys.bank.public_key;
   const [agentOk, siteOk, bankOk] = await Promise.all([
-    verifySig(state.keys.agent.public_key, current.agent_claim, current.agent_sig),
-    verifySig(state.keys[current.site].public_key, current.site_claim, current.site_sig),
-    settle ? verifySig(state.keys.bank.public_key,
-      { instruction: settle.instruction, wallet: settle.wallet, credited: settle.credited }, settle.bank_sig) : Promise.resolve(true),
+    verifySig(state.keys.agent.public_key, target.agent_claim, target.agent_sig),
+    topup || !siteKey ? Promise.resolve(null) : verifySig(siteKey, target.site_claim, target.site_sig),
+    settle && bankKey
+      ? verifySig(bankKey, { instruction: settle.instruction, wallet: settle.wallet, credited: settle.credited }, settle.bank_sig)
+      : Promise.resolve(!settle),
   ]);
+  const ok = agentOk && (topup || siteOk) && bankOk;
+  // a slower verification must not paint over a newer selection
+  if (seq !== verifySeq || current !== target) return ok;
   setBadge('#badge-agent', agentOk);
-  setBadge('#badge-site', siteOk);
+  $('#res-site').hidden = topup;
+  if (!topup) setBadge('#badge-site', siteOk);
   if (settle) setBadge('#badge-settlement', bankOk);
   lastResult = {
-    id: current.action_id, at: new Date().toISOString(),
-    agentOk, siteOk, bankOk: settle ? bankOk : null, hasSettlement: !!settle,
+    id: target.action_id, at: new Date().toISOString(),
+    agentOk, siteOk: topup ? null : siteOk, bankOk: settle ? bankOk : null,
+    hasSettlement: !!settle, topup,
   };
-  if (showToast) toast(agentOk && siteOk && bankOk
-    ? 'Signatures rebuilt from canonical JSON and checked with WebCrypto' + (settle ? ' — including the bank settlement' : '')
-    : 'A signature failed — the claim or the key does not match', agentOk && siteOk && bankOk ? 'ok' : 'err');
-  return agentOk && siteOk && bankOk;
+  if (showToast) toast(ok
+    ? (topup
+      ? 'Ledger signature and on-chain USDC transfer verified — no merchant signature is required'
+      : 'Signatures rebuilt from canonical JSON and checked with WebCrypto' + (settle ? ' — including the bank settlement' : ''))
+    : 'A signature failed — the claim or the key does not match', ok ? 'ok' : 'err');
+  return ok;
 }
 
 function renderPicker() {
@@ -128,11 +150,13 @@ $('#copy-report').onclick = async () => {
       'origin     : ' + location.origin,
       '',
       'agent_sig  : ' + verdict(res.agentOk),
-      'site_sig   : ' + verdict(res.siteOk),
+      'site_sig   : ' + (current.action === 'topup' ? 'not required (on-chain top-up)' : verdict(res.siteOk)),
       'bank_sig   : ' + (res.hasSettlement ? verdict(res.bankOk) : 'no settlement on this receipt'),
       '',
       'agent_claim (canonical): ' + canon(current.agent_claim),
-      'site_claim  (canonical): ' + canon(current.site_claim),
+      current.action === 'topup'
+        ? 'on-chain evidence: ' + canon(current.topup)
+        : 'site_claim  (canonical): ' + canon(current.site_claim),
     ].join('\n');
   } catch (e) {
     report = 'Pacioli verification report\nreceipt: ' + current.action_id + '\nclaim could not be re-serialized';
@@ -145,29 +169,40 @@ $('#verify-all-btn').onclick = async () => {
   const note = $('#verify-all-note');
   if (!state.receipts.length) { note.textContent = 'Nothing to verify yet — run the demo first.'; return; }
   note.textContent = 'Verifying ' + state.receipts.length + ' receipts in this tab…';
-  let ok = 0, settlements = 0, compensations = 0;
-  for (const r of state.receipts) {
-    const settle = settlementOf(r);
-    const [a, s, bank] = await Promise.all([
-      verifySig(state.keys.agent.public_key, r.agent_claim, r.agent_sig),
-      verifySig(state.keys[r.site].public_key, r.site_claim, r.site_sig),
-      settle ? verifySig(state.keys.bank.public_key,
-        { instruction: settle.instruction, wallet: settle.wallet, credited: settle.credited }, settle.bank_sig) : Promise.resolve(true),
-    ]);
-    const compOk = !r.compensation || await Promise.all([
-      verifySig(state.keys.agent.public_key, r.compensation.agent_claim, r.compensation.agent_sig),
-      verifySig(state.keys[r.site].public_key, r.compensation.site_claim, r.compensation.site_sig),
-    ]).then(([ca, cs]) => ca && cs);
-    if (settle) settlements++;
-    if (r.compensation) compensations++;
-    if (a && s && bank && compOk) ok++;
+  let ok = 0, settlements = 0, compensations = 0, topups = 0;
+  try {
+    for (const r of state.receipts) {
+      const topup = r.action === 'topup';
+      const settle = settlementOf(r);
+      const siteKey = state.keys[r.site] && state.keys[r.site].public_key;
+      const bankKey = state.keys.bank && state.keys.bank.public_key;
+      const [a, s, bank] = await Promise.all([
+        verifySig(state.keys.agent.public_key, r.agent_claim, r.agent_sig),
+        topup || !siteKey ? Promise.resolve(true) : verifySig(siteKey, r.site_claim, r.site_sig),
+        settle && bankKey
+          ? verifySig(bankKey, { instruction: settle.instruction, wallet: settle.wallet, credited: settle.credited }, settle.bank_sig)
+          : Promise.resolve(!settle),
+      ]);
+      const compOk = topup || !r.compensation || await Promise.all([
+        verifySig(state.keys.agent.public_key, r.compensation.agent_claim, r.compensation.agent_sig),
+        verifySig(siteKey, r.compensation.site_claim, r.compensation.site_sig),
+      ]).then(([ca, cs]) => ca && cs);
+      if (settle) settlements++;
+      if (r.compensation) compensations++;
+      if (topup) topups++;
+      if (a && s && bank && compOk) ok++;
+    }
+    const extras = [];
+    if (settlements) extras.push(settlements + ' bank settlement' + (settlements === 1 ? '' : 's'));
+    if (compensations) extras.push(compensations + ' compensation pair' + (compensations === 1 ? '' : 's'));
+    if (topups) extras.push(topups + ' on-chain top-up' + (topups === 1 ? '' : 's'));
+    note.textContent = '✓ ' + ok + ' of ' + state.receipts.length + ' receipts carry valid signatures, re-checked with WebCrypto against the published keys' +
+      (extras.length ? ' — including ' + extras.join(' and ') : '') + '.';
+    toast(ok === state.receipts.length ? 'All ' + ok + ' receipts verified locally' : (state.receipts.length - ok) + ' receipt(s) failed verification', ok === state.receipts.length ? 'ok' : 'err');
+  } catch (e) {
+    note.textContent = 'Verification stopped: ' + ((e && e.message) || e);
+    toast('Could not verify every receipt', 'err');
   }
-  const extras = [];
-  if (settlements) extras.push(settlements + ' bank settlement' + (settlements === 1 ? '' : 's'));
-  if (compensations) extras.push(compensations + ' compensation pair' + (compensations === 1 ? '' : 's'));
-  note.textContent = '✓ ' + ok + ' of ' + state.receipts.length + ' receipts carry valid signatures, re-checked with WebCrypto against the published keys' +
-    (extras.length ? ' — including ' + extras.join(' and ') : '') + '.';
-  toast(ok === state.receipts.length ? 'All ' + ok + ' receipts verified locally' : (state.receipts.length - ok) + ' receipt(s) failed verification', ok === state.receipts.length ? 'ok' : 'err');
 };
 
 $('#tamper-btn').onclick = async () => {
@@ -186,10 +221,12 @@ $('#tamper-btn').onclick = async () => {
     return;
   }
   // The original claim still verifies; the forged one must not.
+  const topup = current.action === 'topup';
+  const siteKey = state.keys[current.site] && state.keys[current.site].public_key;
   const [originalOk, forgedOk, siteOk] = await Promise.all([
     verifySig(state.keys.agent.public_key, current.agent_claim, current.agent_sig),
     verifySig(state.keys.agent.public_key, forged, current.agent_sig),
-    verifySig(state.keys[current.site].public_key, current.site_claim, current.site_sig),
+    topup || !siteKey ? Promise.resolve(true) : verifySig(siteKey, current.site_claim, current.site_sig),
   ]);
   const caught = !forgedOk;
   $('#res-tamper').hidden = false;
@@ -197,7 +234,8 @@ $('#tamper-btn').onclick = async () => {
   badge.textContent = caught ? 'FORGERY CAUGHT' : 'FORGERY PASSED';
   badge.className = 'badge ' + (caught ? 'badge-pass' : 'badge-fail');
   setBadge('#badge-agent', originalOk);
-  setBadge('#badge-site', siteOk);
+  $('#res-site').hidden = topup;
+  if (!topup) setBadge('#badge-site', siteOk);
   $('#tamper-field').textContent = field + ': ' + before + ' → ' + after;
   $('#tamper-explain').hidden = false;
   $('#tamper-explain').scrollIntoView({ behavior: 'smooth', block: 'nearest' });

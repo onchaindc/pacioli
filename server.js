@@ -31,17 +31,28 @@ function sendFile(res, file, status) {
   res.setHeader('Cache-Control', ext === '.woff2' || ext === '.woff'
     ? 'public, max-age=31536000, immutable'
     : 'no-cache');
-  fs.createReadStream(file).pipe(res);
+  const stream = fs.createReadStream(file);
+  stream.on('error', () => {
+    if (!res.headersSent) { res.statusCode = 500; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); res.end('could not read file'); }
+    else res.destroy();
+  });
+  stream.pipe(res);
 }
 
 http.createServer(async (req, res) => {
-  const u = new URL(req.url, 'http://localhost');
+  let u;
+  try { u = new URL(req.url, 'http://localhost'); }
+  catch { res.statusCode = 400; res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.end('bad request'); }
   if (u.pathname === '/api' || u.pathname.startsWith('/api/')) return handler(req, res);
   if (u.pathname === '/.well-known/pacioli.json') return handler(req, res); // agent discovery, same as Vercel
-  let p = decodeURIComponent(u.pathname);
+  let p;
+  try { p = decodeURIComponent(u.pathname); } catch { p = u.pathname; }
   if (p === '/') p = '/index.html';
   const file = path.join(WEB, path.normalize(p));
-  if (file.startsWith(WEB) && fs.existsSync(file) && fs.statSync(file).isFile()) return sendFile(res, file, 200);
+  const inside = file === WEB || file.startsWith(WEB + path.sep);
+  let isFile = false;
+  try { isFile = inside && fs.existsSync(file) && fs.statSync(file).isFile(); } catch { isFile = false; }
+  if (isFile) return sendFile(res, file, 200);
   const notFound = path.join(WEB, '404.html');
   if (fs.existsSync(notFound)) return sendFile(res, notFound, 404);
   res.statusCode = 404;

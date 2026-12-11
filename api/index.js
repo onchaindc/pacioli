@@ -1087,7 +1087,8 @@ function routeInfo(req) {
   const qp = u.searchParams;
   let p = qp.get('path') || qp.get('route') || '';
   if (!p) p = u.pathname.replace(/^\/api\/?/, '');
-  p = decodeURIComponent(p).replace(/\.json$/, '').replace(/^\/+|\/+$/g, '');
+  try { p = decodeURIComponent(p); } catch { /* malformed percent-encoding must not crash the function */ }
+  p = p.replace(/\.json$/, '').replace(/^\/+|\/+$/g, '');
   if (u.pathname.indexOf('/.well-known/pacioli') === 0 || p === 'well-known/pacioli' || p === '.well-known/pacioli') p = 'manifest';
   return { p, seg: p.split('/').filter(Boolean), qp };
 }
@@ -1134,8 +1135,9 @@ const routes = {
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-operator-key, PAYMENT, PAYMENT-SIGNATURE, X-PAYMENT');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Expose-Headers', 'PAYMENT-REQUIRED, PAYMENT-RESPONSE');
   res.setHeader('Access-Control-Max-Age', '600');
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   const { p, seg, qp } = routeInfo(req);

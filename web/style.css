@@ -236,10 +236,21 @@ section { scroll-margin-top: 86px; }
   padding: 7px 13px; border-radius: 99px; transition: color .15s, background .15s, box-shadow .15s;
 }
 .site-nav a:hover { color: var(--ink); background: var(--hover); }
-.nav-ico { width: 15px; height: 15px; display: block; opacity: .68; flex: none; transition: opacity .15s, color .15s; }
-.nav-ico svg { width: 100%; height: 100%; display: block; }
-.site-nav a:hover .nav-ico, .site-nav a.active .nav-ico { opacity: 1; }
-.site-nav a.active .nav-ico { color: var(--mint); }
+.nav-ico {
+  width: 23px; height: 23px; display: grid; place-items: center; flex: none;
+  border-radius: 7px; color: var(--muted);
+  transition: color .18s var(--ease, ease), background .18s, box-shadow .18s;
+}
+.nav-ico svg {
+  width: 16.5px; height: 16.5px; display: block;
+  transition: transform .18s var(--ease, ease);
+}
+.site-nav a:hover .nav-ico { color: var(--ink); background: var(--hover); }
+.site-nav a:hover .nav-ico svg { transform: translateY(-.5px) scale(1.05); }
+.site-nav a.active .nav-ico {
+  color: var(--mint); background: var(--mint-bg);
+  box-shadow: inset 0 0 0 1px var(--mint-line);
+}
 .site-nav a.active { color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 .header-actions { margin-left: auto; display: flex; align-items: center; gap: 9px; }
 .kbd-btn {
@@ -1239,8 +1250,10 @@ html[data-theme="light"] .j-bool { color: #9b2c2c; }
     font: 500 9.5px var(--font-sans); letter-spacing: .01em; color: var(--faint);
     -webkit-tap-highlight-color: transparent;
   }
-  .mtab-ico { width: 21px; height: 21px; display: block; }
+  .mtab-ico { width: 21px; height: 21px; display: block; transition: transform .18s var(--ease, ease); }
   .mtab-ico svg { display: block; width: 100%; height: 100%; }
+  .mtab.active .mtab-ico { transform: translateY(-1px); }
+  .mtab.active .ni-fill { opacity: .22; }
   .mtab.active { color: var(--mint); background: var(--mint-bg); }
 
   #m-run-dock {
@@ -1408,11 +1421,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: non
 .kbd-btn, .help-btn, .theme-btn { background: var(--glass-chip); border-color: var(--glass-line); }
 .help-btn { font: 600 12px/1 var(--font-mono); width: 31px; height: 31px; justify-content: center; padding: 0; }
 .site-nav a[aria-current="page"] { color: var(--ink); }
-.site-nav a[aria-current="page"]::after {
-  content: ""; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px;
-  border-radius: 50%; background: var(--mint); transform: translateX(-50%);
-  box-shadow: 0 0 10px var(--mint);
-}
 
 /* ---------- surfaces ---------- */
 .panel, .bcard, .route-card, .party-card, .kpi, .evidence-card, .step-card,

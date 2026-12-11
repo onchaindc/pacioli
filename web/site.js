@@ -26,15 +26,16 @@ const merchantName = (short) => (MERCHANTS[short] || {}).name || short;
 const merchantInitials = (short) => (MERCHANTS[short] || {}).initials || '??';
 const fieldLabel = (f) => FIELD_LABELS[f] || String(f).replace(/_/g, ' ');
 
-// one icon set for the desktop nav and the mobile tab bar
+// one duotone icon set for the desktop nav and the mobile tab bar
+const NAV_SVG = (shapes) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + shapes + '</svg>';
 const NAV_ICONS = {
-  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>',
-  how: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3z"/></svg>',
-  demo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8h12l-1.2 13H7.2L6 8z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></svg>',
-  agent: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="11" rx="2.5"/><path d="M12 8V4.5M9.5 4.5h5"/><circle cx="9.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 16.5h5"/></svg>',
-  ledger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 9h6M9 12.5h6M9 16h4"/></svg>',
-  verify: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2.2 2.2L15.5 9.7"/></svg>',
-  api: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l6-6-6-6"/><path d="M8 6l-6 6 6 6"/></svg>',
+  home: NAV_SVG('<path class="ni-fill" d="M4.9 10.3 12 4.4l7.1 5.9v8.2a1.4 1.4 0 0 1-1.4 1.4H6.3a1.4 1.4 0 0 1-1.4-1.4z" fill="currentColor" stroke="none" opacity=".13"/><path d="M3.4 10.9 12 4l8.6 6.9"/><path d="M5.5 9.4v9.1a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5V9.4"/><path d="M9.9 20v-4a2.1 2.1 0 0 1 4.2 0v4"/>'),
+  how: NAV_SVG('<path class="ni-fill" d="M12 7.1C10.2 5.7 7.9 5.1 5.2 5.1v12.7c2.7 0 5 .6 6.8 2 1.8-1.4 4.1-2 6.8-2V5.1c-2.7 0-5 .6-6.8 2z" fill="currentColor" stroke="none" opacity=".14"/><path d="M12 7.1C10.2 5.7 7.9 5.1 5.2 5.1v12.7c2.7 0 5 .6 6.8 2 1.8-1.4 4.1-2 6.8-2V5.1c-2.7 0-5 .6-6.8 2z"/><path d="M12 7.1v12.7"/>'),
+  demo: NAV_SVG('<rect class="ni-fill" x="4.2" y="4.2" width="15.6" height="15.6" rx="4.2" fill="currentColor" stroke="none" opacity=".12"/><rect x="4.2" y="4.2" width="15.6" height="15.6" rx="4.2"/><path class="ni-fill" d="M10.3 8.9 15.4 12l-5.1 3.1z" fill="currentColor" stroke="none" opacity=".85"/><path d="M10.3 8.9 15.4 12l-5.1 3.1z"/>'),
+  agent: NAV_SVG('<path class="ni-fill" d="M7.1 9.6h9.8a2.6 2.6 0 0 1 2.6 2.6v4.1a2.6 2.6 0 0 1-2.6 2.6H7.1a2.6 2.6 0 0 1-2.6-2.6v-4.1a2.6 2.6 0 0 1 2.6-2.6z" fill="currentColor" stroke="none" opacity=".14"/><rect x="4.5" y="9.6" width="15" height="9.3" rx="2.9"/><path d="M12 9.6V6.9"/><circle cx="12" cy="5.5" r="1.35" fill="currentColor" stroke="none"/><circle cx="9.5" cy="13.9" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13.9" r="1.15" fill="currentColor" stroke="none"/><path d="M2.9 12.9v3.3M21.1 12.9v3.3"/>'),
+  ledger: NAV_SVG('<path class="ni-fill" d="M6.2 3.9h11.6v15.8l-1.9-1.4-1.9 1.4-2-1.4-1.9 1.4-2-1.4-1.9 1.4z" fill="currentColor" stroke="none" opacity=".14"/><path d="M6.2 3.9h11.6v15.8l-1.9-1.4-1.9 1.4-2-1.4-1.9 1.4-2-1.4-1.9 1.4z"/><path d="M9.2 8.5h5.6M9.2 11.9h3.8"/>'),
+  verify: NAV_SVG('<path class="ni-fill" d="M12 3.4 18.9 6v5.6c0 4.4-2.8 7.3-6.9 8.8-4.1-1.5-6.9-4.4-6.9-8.8V6z" fill="currentColor" stroke="none" opacity=".13"/><path d="M12 3.4 18.9 6v5.6c0 4.4-2.8 7.3-6.9 8.8-4.1-1.5-6.9-4.4-6.9-8.8V6z"/><path d="M9 11.9l2.1 2.1 3.9-4.1"/>'),
+  api: NAV_SVG('<path class="ni-fill" d="M4.2 5.9h15.6a1.6 1.6 0 0 1 1.6 1.6v9a1.6 1.6 0 0 1-1.6 1.6H4.2a1.6 1.6 0 0 1-1.6-1.6v-9a1.6 1.6 0 0 1 1.6-1.6z" fill="currentColor" stroke="none" opacity=".08"/><path d="M9.5 9.4 6.7 12l2.8 2.6M14.5 9.4 17.3 12l-2.8 2.6"/><path d="M12.9 8.4l-1.8 7.2"/>'),
 };
 // nav links get icon + label (mobile tab bar reuses the same map)
 (function decorateNav() {
@@ -900,8 +901,8 @@ function applyTheme(next) {
     btn.setAttribute('aria-label', next === 'light' ? 'Switch to dark theme' : 'Switch to light theme');
   }
 }
-NAV_ICONS._sun = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>';
-NAV_ICONS._moon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/></svg>';
+NAV_ICONS._sun = NAV_SVG('<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" opacity=".13"/><circle cx="12" cy="12" r="3.8"/><path d="M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/>');
+NAV_ICONS._moon = NAV_SVG('<path d="M20.3 14.4A8.3 8.3 0 1 1 9.6 3.7a6.9 6.9 0 0 0 10.7 10.7z" fill="currentColor" stroke="none" opacity=".13"/><path d="M20.3 14.4A8.3 8.3 0 1 1 9.6 3.7a6.9 6.9 0 0 0 10.7 10.7z"/>');
 (function initThemeToggle() {
   const host = document.querySelector('.header-actions');
   if (!host) return;

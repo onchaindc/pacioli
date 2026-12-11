@@ -1287,11 +1287,74 @@
         "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
       },
       "status": "reconciled"
+    },
+    {
+      "action_id": "act_0023-afdd",
+      "site": "honest",
+      "site_id": "site://meridian-supply",
+      "agent_id": "agent://atlas-buyer",
+      "timestamp": "2026-12-11T00:22:26.816Z",
+      "action": "order",
+      "params": {
+        "item": "monitor-stand",
+        "qty": 1,
+        "price": 24
+      },
+      "reversibility": "compensable",
+      "agent_claim": {
+        "action_id": "act_0023-afdd",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-11T00:22:26.816Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "observed": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "wallet_debited": 24,
+          "payment_tx": "0xd18f5476ec196e7e0a95b9946760284f9ccf90906272121ea3930baeea21fe52"
+        }
+      },
+      "agent_sig": "667aeb173461ed8b445cfe6567cbb184af66271f6972bd03e71f84827c31a06d2acbf60c41b542b5b61ed011a35241e30399d196592966a3d60c6bca681d968a",
+      "site_claim": {
+        "action_id": "act_0023-afdd",
+        "site_id": "site://meridian-supply",
+        "agent_id": "agent://atlas-buyer",
+        "action": "order",
+        "timestamp": "2026-12-11T00:22:26.294Z",
+        "params": {
+          "item": "monitor-stand",
+          "qty": 1,
+          "price": 24,
+          "reversibility": "compensable"
+        },
+        "responded": {
+          "order_confirmed": true,
+          "delivered_qty": 1,
+          "settled": false
+        }
+      },
+      "site_sig": "feb6f4159ddc7ea33b2616c8cddbf985dbedf8066f42631ee9f9cfa8aefaec7e7372f129d4df979d7b01551d8101fc9e17dba69846e7c7c5622bf927b6c1f2d7",
+      "payment": {
+        "rail": "x402",
+        "scheme": "exact",
+        "network": "eip155:84532",
+        "asset": "USDC",
+        "amount": null,
+        "tx": "0xd18f5476ec196e7e0a95b9946760284f9ccf90906272121ea3930baeea21fe52",
+        "payer": "0x69c0292B1c81AC335851DA0e8146C37069Bf1Bb8"
+      },
+      "status": "reconciled"
     }
   ],
   "flipped": false,
-  "seq": 22,
-  "wallet": 19860,
+  "seq": 23,
+  "wallet": 19836,
   "credits": {
     "act_0006-1720:refund": 24,
     "act_0009-119c:refund": 9

@@ -35,7 +35,7 @@
     <p class="lede">
       The ledger is a public HTTP API — CORS open to all origins, JSON in and out, no keys, no
       signup. Every interactive element on this site uses exactly these endpoints. Base URL:
-      <span class="mono">https://pacioli-rosy.vercel.app</span>
+      <span class="mono">https://pacioli-ledger.vercel.app</span>
     </p>
   </section>
 
@@ -68,20 +68,20 @@
     <div class="chapter" style="padding-top: 40px;">
       <h2><span class="chapter-num">01</span>Drive it with curl</h2>
       <pre class="code"><span class="c"># read the public ledger</span>
-curl -s https://pacioli-rosy.vercel.app/api/state | jq '.scores, .keys'
+curl -s https://pacioli-ledger.vercel.app/api/state | jq '.scores, .keys'
 
 <span class="c"># place a reversible order (10-minute undo window)</span>
-curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
+curl -s -X POST https://pacioli-ledger.vercel.app/api/buy \
   -H 'Content-Type: application/json' \
   -d '{"site":"honest","item":"monitor-stand","qty":1}'
 
 <span class="c"># try an instant order — the agent refuses and hands back the terms to confirm</span>
-curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
+curl -s -X POST https://pacioli-ledger.vercel.app/api/buy \
   -H 'Content-Type: application/json' \
   -d '{"site":"honest","item":"webcam","qty":1,"irreversible":true}'
 
 <span class="c"># a human accepts — only now does the agent sign a permanent receipt</span>
-curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
+curl -s -X POST https://pacioli-ledger.vercel.app/api/buy \
   -H 'Content-Type: application/json' \
   -d '{"site":"honest","item":"webcam","qty":1,"irreversible":true,"confirm":true}'</pre>
     </div>
@@ -147,7 +147,7 @@ curl -s -X POST https://pacioli-rosy.vercel.app/api/buy \
         <h4>Reference</h4>
         <ul>
           <li><a href="https://github.com/onchaindc/pacioli">GitHub — onchaindc/pacioli</a></li>
-          <li><a href="https://pacioli-rosy.vercel.app/api/state">GET /api/state</a></li>
+          <li><a href="https://pacioli-ledger.vercel.app/api/state">GET /api/state</a></li>
           <li>MIT license</li>
           <li>Built for the Open Agentic Web Challenge</li>
         </ul>

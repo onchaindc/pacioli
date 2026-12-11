@@ -7,7 +7,7 @@ describing what happened — what was requested, what was delivered, what left t
 Matching signatures reconcile the transaction. Mismatched ones become a public,
 cryptographically verifiable dispute, and the merchant's trust score falls.
 
-**Live demo:** <https://pacioli-rosy.vercel.app> · **API:** `GET /api/state` (CORS: `*`) · **Agent discovery:** `/.well-known/pacioli.json`
+**Live demo:** <https://pacioli-ledger.vercel.app> · **API:** `GET /api/state` (CORS: `*`) · **Agent discovery:** `/.well-known/pacioli.json`
 
 Named after Luca Pacioli, the friar who codified double-entry bookkeeping in 1494.
 Double entry made commerce auditable by forcing every transaction to be recorded from
@@ -96,7 +96,7 @@ const canon = v => {
     .map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
 };
 
-const base = 'https://pacioli-rosy.vercel.app';
+const base = 'https://pacioli-ledger.vercel.app';
 const s = await (await fetch(`${base}/api/state`)).json();
 const r = s.receipts.at(-1);
 
@@ -152,7 +152,7 @@ state and reports `durable: false` in every snapshot and in the site footer. To 
 
 ```bash
 node smoke.js                        # against localhost:3000
-node smoke.js https://pacioli-rosy.vercel.app   # against the live deployment
+node smoke.js https://pacioli-ledger.vercel.app   # against the live deployment
 ```
 
 13 checks cover the full protocol lifecycle: reconciliation, refusal of unconfirmed
